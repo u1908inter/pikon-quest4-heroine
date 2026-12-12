@@ -1,7 +1,22 @@
 // Coordinates in the original 1024 x 1536 illustration. Each cutout rotates
 // around a joint. The foot plane and scale are shared by every action.
 const HeroRig=(()=>{
- const art=new Image();
+ const art=new Image(),relic=new Image();
+ relic.src='assets/scene/relic.webp';
+ // Source region, grip, rendered length, orientation in the relic atlas.
+ const extras=new Image();
+ extras.src='assets/scene/finery.webp';
+ const pieces={
+  blade:[56,0,218,565,164,91,788,-1],
+  crystal:[365,0,215,565,470,322,1090,1],
+  bow:[678,0,209,565,814,275,854,1],
+  knife:[1005,30,185,486,1096,171,469,-1],
+  hammer:[8,570,296,638,160,1010,807,1],
+  rune:[356,569,229,646,471,664,829,-1],
+  moon:[656,571,230,633,775,897,1080,1],
+  lance:[1004,560,191,653,1097,901,1350,1]
+ };
+ pieces.twin=pieces.knife;pieces.dirk=pieces.knife;pieces.guard=pieces.blade;
  art.src='assets/heroine/azure.webp';
  // fabric, lining, armament, garment
  const styles={
@@ -59,10 +74,15 @@ const HeroRig=(()=>{
   const pulse=sin(pi*Math.min(1,Math.max(0,progress)))**2;
   const prep=sin(2*pi*progress)*(1-progress);
   const stride=sin(phase)*m,breath=sin(time*2.5)*(1-m);
-  c.save();c.translate(x,y);c.scale(dir*h/1530,h/1530);c.translate(-512,-1530);
+  c.save();c.imageSmoothingEnabled=true;c.imageSmoothingQuality="medium";c.translate(x,y);c.scale(dir*h/1530,h/1530);c.translate(-512,-1530);
   c.lineJoin='round';c.lineCap='round';
   function shape(d,f,s=ink,l=6){
    const p=new Path2D(d);
+   if(f===base||f===light||f===dark){
+    const v=c.createLinearGradient(320,235,665,619);
+    v.addColorStop(0,ink);v.addColorStop(.28,f);
+    v.addColorStop(.43,f===dark?'#655879':light);v.addColorStop(.54,f);v.addColorStop(.88,ink);v.addColorStop(1,f);f=v;
+   }
    if(f){c.fillStyle=f;c.fill(p)}
    if(s){c.strokeStyle=s;c.lineWidth=l;c.stroke(p)}
   }
@@ -70,12 +90,21 @@ const HeroRig=(()=>{
    c.save();c.translate(x,y);c.rotate(a);c.translate(-x,-y);paint();c.restore();
   }
   function part(id){
-   c.save();c.clip(paths[id]);c.drawImage(im,0,0,1024,1536);c.restore();
+   c.save();c.clip(paths[id]);
+   if(id==='foreL'&&(w==='twin'||w==='fist'||w==='guard')){c.beginPath();c.rect(0,0,1024,786);c.clip()}c.drawImage(im,0,0,1024,1536);c.restore();
   }
   function gem(x,y,r,f=light){
    shape('M'+x+' '+(y-r)+'l'+r*.65+' '+r+' -'+r*.65+' '+r+' -'+r*.65+' -'+r+'Z',f,gold,5);
   }
+  function trim(i,x,y,b,h){
+   if(!extras.naturalWidth)return false;
+   const a=extras.naturalWidth/3;
+   c.drawImage(extras,(i%3)*a,Math.floor(i/3)*a,a,a,x,y,b,h);return true;
+  }
   function gear(near){
+   if(near&&w==='guard'&&trim(1,-243,-250,486,502))return;
+   if(w==='fist'&&trim(0,-136,-155,272,242))return;
+   if(!near&&w==='star'&&trim(2,-192,-330,384,418))return;
    if(near&&w==='guard'){
     shape('M-153 -195Q0 -173 135 -240L146 12Q115 184 0 254Q-138 166 -153 -14Z',ink,gold,15);
     shape('M-122 -160L0 -143L104 -195L108 18L0 202L-115 45Z',base,white,9);
@@ -85,6 +114,12 @@ const HeroRig=(()=>{
    if(w==='fist'){
     shape('M-62 -91L61 -91L86 45L51 85H-57L-83 22Z',base,gold,9);
     shape('M-59 18H64M-49 46H53',null,dark,12);gem(0,-40,33);return;
+   }
+   if(relic.naturalWidth&&pieces[w]){
+    const [x,y,b,h,gx,gy,length,sign]=pieces[w],u=relic.naturalWidth/1254;
+    c.save();c.scale(length/h,sign*length/h);
+    c.drawImage(relic,x*u,y*u,b*u,h*u,x-gx,y-gy,b,h);
+    c.restore();return;
    }
    const line=(d,l,f)=>{shape(d,null,ink,l+9);shape(d,null,f,l)};
    if(w==='bow'){
@@ -116,32 +151,61 @@ const HeroRig=(()=>{
    shape('M-112 -131L0 -88L112 -131L83 -76L0 -53L-83 -76Z',base,gold,8);gem(0,-77,31);
    if(w==='rune')for(let n=0;n<4;n++)gem(0,-177-n*86,26,'#5334c5');
   }
+  function glove(){
+   shape('M-39 -33Q-4 -62 30 -38L43 -16L35 25Q22 45 -26 31L-40 16Z',dark,ink,4);
+   shape('M-28 -15L17 -20M-25 1L23 -6M-22 16L18 9',null,'#736478',5);
+   shape('M-32 -23L-5 -45L20 -25L-6 -13Z',base,gold,3);
+  }
+  const still=m<.001&&progress===1;
   function arm(near){
    const ax=near?392:615,ay=314,ex=near?360:652,ey=486;
-   const hx=near?252:790,hy=766;
+   const hx=near?252:790,hy=762;
    const cast=['moon','star','crystal'].includes(w);
    const lift=w==='bow'?1.14:w==='fist'?1.08:cast?.62:.86;
    const counter=w==='bow'?-1.04:w==='twin'?-.88:w==='fist'?-.5:.23;
    const shoulder=near?(.43*stride*(1-pulse)+counter*pulse):(-.38*stride*(1-pulse)-lift*pulse+.37*prep);
-   const elbow=near?(-.09-.41*m*(1-pulse)-(w==='bow'?.69:0)*pulse):(-.05-.46*m*(1-pulse)-.25*pulse);
+   const elbow=still?0:near?(-.09-.41*m*(1-pulse)-(w==='bow'?.69:0)*pulse):(-.05-.46*m*(1-pulse)-.25*pulse);
    joint(ax,ay,shoulder,()=>{
-    part(near?'left':'right');
+    if(!still){
+     if(near){
+      const skin=c.createLinearGradient(338,420,405,437);
+      skin.addColorStop(0,'#bc7062');skin.addColorStop(.5,'#ffd4bc');skin.addColorStop(1,'#e8a08a');
+      shape('M365 368L425 383L386 498Q366 521 334 484Z',skin,'#793e39',3);
+      c.save();c.beginPath();c.rect(318,203,147,208);c.clip();part('left');c.restore();
+     }
+     else{
+      const skin=c.createLinearGradient(617,410,678,390);
+      skin.addColorStop(0,'#bf7769');skin.addColorStop(.6,'#f7c1a8');skin.addColorStop(1,'#ffd9c0');
+      shape('M580 307Q623 265 648 326Q662 367 679 481Q671 523 627 495L591 369Z',skin,'#733f42',3);
+     }
+    }
     joint(ex,ey,elbow,()=>{
-     c.fillStyle='#ecad94';c.beginPath();c.arc(ex,ey,24,0,2*pi);c.fill();
-     part(near?'foreL':'foreR');
-     if(near&&['plate','wing','wrap','leather'].includes(wear)){
+     if(!still){
+      c.fillStyle='#efb699';c.beginPath();c.ellipse(ex,ey,near?24:21,33,-.26,0,2*pi);c.fill();
+     if(near){
+       const skin=c.createLinearGradient(282,542,361,577);
+       skin.addColorStop(0,'#cf8170');skin.addColorStop(.55,'#ffd9c0');skin.addColorStop(1,'#e8a18c');
+       shape('M333 485Q347 460 382 482Q395 496 372 535L298 687L261 666Q299 543 333 485Z',skin,'#995f50',2);
+       c.save();c.beginPath();c.rect(198,662,119,191);c.clip();part('foreL');c.restore();
+      }
+      else{
+       const skin=c.createLinearGradient(687,612,744,584);
+       skin.addColorStop(0,'#d7907e');skin.addColorStop(.47,'#ffcfb3');skin.addColorStop(1,'#edb198');
+       shape('M627 491Q624 457 659 459Q692 465 709 520L776 672L738 692Q691 612 649 549Q631 523 627 491Z',skin,'#8d5149',3);
+       c.save();c.beginPath();c.rect(703,663,140,133);c.clip();part('foreR');c.restore();
+      }}
+     if(near&&['plate','wing'].includes(wear)){
       shape('M283 661L338 521L379 521L303 681Z',wear==='plate'?'#ced7e7':base,gold,7);
       gem(328,598,23);
      }
      c.save();c.translate(hx,hy);
-     const target=w==='bow'?.06:cast?.18+.43*pulse:w==='lance'?.35+1.16*pulse:
-       w==='whip'?.03:w==='fist'?0:near?-.43+1.53*pulse:.39+1.21*pulse-.84*prep;
+     const target=w==='bow'?.06:cast?.15+.43*pulse:w==='lance'?.21+1.16*pulse:
+       w==='whip'?.03:w==='fist'?0:near?-.43+1.53*pulse:.32+1.28*pulse-.84*prep;
      c.rotate(target-shoulder-elbow+.08*stride);
      gear(near);c.restore();
      if((!near&&w!=='fist')||(near&&w==='twin')){
       c.save();c.translate(hx,hy);
-      shape('M-38 -32Q14 -71 39 -26L37 28Q0 50 -36 25Z',dark,ink);
-      shape('M-26 -8L21 -14M-24 9L24 4',null,'#ab8474',5);c.restore();
+      glove();c.restore();
      }
     });
    });
@@ -159,7 +223,7 @@ const HeroRig=(()=>{
   c.translate(0,rise);
   const lean=.17*m+.13*pulse-.05*prep+.008*breath;
   joint(506,693,lean,()=>{
-   joint(490,162,.16*m+.04*stride+.014*breath,()=>{
+   if(!still)joint(490,162,.16*m+.04*stride+.014*breath,()=>{
     shape('M405 93Q353 302 261 473Q206 577 267 616Q227 563 290 476Q239 576 295 641L288 593Q308 646 357 660L331 615Q392 672 454 651L435 610L616 575L640 609L574 107Z','#1e1b2b');
     shape('M396 172Q349 383 273 504Q240 568 278 622M374 276Q262 595 348 651M390 304Q302 584 389 645M436 301Q344 575 420 638',null,'#47424e',4);
     shape('M406 181Q335 443 276 590M426 178Q384 493 327 625M523 182L568 555',null,'#393443',9);
@@ -168,43 +232,57 @@ const HeroRig=(()=>{
     const tail=wear==='robe'?1360:wear==='veil'?1240:1030;
     shape('M387 254Q348 685 '+(178-195*m)+' '+tail+'L488 902L715 '+(tail-70)+'L591 290Z',base,gold,9);
    }
-   arm(false);
+   if(!still)arm(false);
   });
-  joint(661,614,.16*m+.07*stride,()=>part('train'));
-  for(const {left,hip,knee,a,b} of legs.slice().reverse()){
+  if(!still)joint(661,614,.16*m+.07*stride,()=>part('train'));
+  if(!still)for(const {left,hip,knee,a,b} of legs.slice().reverse()){
    joint(hip,721,a,()=>{
     part(left?'thighL':'thighR');
-    joint(knee,1003,b,()=>part(left?'bootL':'bootR'));
+    joint(knee,1003,b,()=>{
+     c.fillStyle='#422f42';c.beginPath();c.ellipse(knee,1003,39,43,.12,0,2*pi);c.fill();
+     part(left?'bootL':'bootR');
+    });
    });
   }
   joint(506,693,lean,()=>{
-   part('body');
+   if(still){
+    // Keep the uncut silhouette at rest. Exclude fingertips hidden inside closed gloves.
+    c.save();c.beginPath();c.rect(0,0,1024,1536);
+    c.rect(753,785,90,66);
+    if(w==='twin'||w==='fist'||w==='guard')c.rect(196,782,86,70);
+    c.clip('evenodd');c.drawImage(im,0,0,1024,1536);c.restore();
+    arm(false);
+   }else part('body');
    switch(wear){
     case 'robe':case 'stole':
      shape('M420 269L482 266L511 540L452 1054L366 983L472 521Z M580 271L620 294L626 524L702 1000L631 1068L588 523Z',wear==='stole'?white:base,gold,8);
      gem(435,913,43);gem(650,910,43);break;
     case 'mantle':case 'fur':
+     if(trim(wear==='fur'?4:5,323,185,370,205))break;
      shape('M343 323L400 222L510 277L612 242L688 350L626 319L647 362L515 313L377 374L392 331Z',wear==='fur'?'#e3c6b4':base,gold,7);
      gem(517,290,44);break;
     case 'wrap':case 'scarf':
+     if(trim(3,96,149,422,289))break;
      shape('M452 213L554 225L594 276L457 288L280 368L78 301L314 281Z',light,ink);
      shape('M434 534L655 551L675 606L410 574Z',light,gold,5);break;
     case 'belt':case 'leather':
      shape('M418 246L453 248L655 556L623 572Z','#47283a',gold,5);
+     if(trim(7,347,517,179,158))break;
      shape('M377 582L470 564L482 658L367 676Z M406 594L416 653',base,gold,8);break;
     case 'coat':case 'veil':
-     shape('M352 249L414 166L478 267L563 315L478 363Z M556 240L630 190L651 302Z',base,gold,9);
+     shape('M346 263Q385 208 415 209Q445 277 551 296Q609 275 625 230L659 327L549 330Q453 334 346 263Z',base,gold,7);
      gem(550,313,47);gem(536,587,51);break;
     case 'stars':
      for(let i=0;i<5;i++)gem(409+58*i,601+Math.abs(i-2)*24,i===2?62:33);break;
     case 'plate':case 'wing':
+     if(trim(8,449,361,226,209))break;
      shape('M464 373L563 414L648 374L617 493L554 565L477 493Z',wear==='plate'?'#c7d8ed':base,gold,10);
      shape('M475 439L555 484L629 438L556 524Z',ink,gold,6);gem(557,431,57);break;
    }
    arm(true);
-   if(wear==='wing')shape('M416 291L259 176L309 283L224 248L335 391Z M393 310L306 261',base,light,9);
+   if(wear==='wing'&&!trim(6,253,147,218,250))shape('M416 291L259 176L309 283L224 248L335 391Z M393 310L306 261',base,light,9);
   });
   c.restore();
  }
- return {draw,art};
+ return {draw,art,ready:Promise.all([art,relic,extras].map(im=>im.decode().catch(()=>{})))};
 })();
