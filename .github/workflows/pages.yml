@@ -28,6 +28,14 @@ jobs:
           for f in job_run_v2*.zip; do
             if [ -f "$f" ]; then unzip -o "$f"; fi
           done
+          if [ -f job_run_v2_all14.zip ]; then
+            unzip -o job_run_v2_all14.zip
+            for job in kenshi mahou kari bu mamono tozoku soryo mken ninja mono hirame paladin summon dragoon; do
+              for i in $(seq 0 15); do
+                test -s "assets/heroine/jobs/$job/run_v2_$i.png" || exit 1
+              done
+            done
+          fi
           test -f assets/heroine/jobs/kenshi/idle_0.png
           test -f assets/heroine/jobs/kenshi/run_11.png
       - uses: actions/configure-pages@v5
