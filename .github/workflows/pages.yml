@@ -15,6 +15,9 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - name: Unpack job illustrations if supplied
+        run: |
+          if [ -f job_portraits.zip ]; then unzip -o job_portraits.zip; fi
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
