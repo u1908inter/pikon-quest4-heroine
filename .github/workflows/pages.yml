@@ -22,6 +22,9 @@ jobs:
           for f in swordswoman_animation*.zip; do
             if [ -f "$f" ]; then unzip -o "$f"; fi
           done
+          for f in swordswoman_run_v2*.zip; do
+            if [ -f "$f" ]; then unzip -o "$f"; fi
+          done
           test -f assets/heroine/jobs/kenshi/idle_0.png
           test -f assets/heroine/jobs/kenshi/run_11.png
       - uses: actions/configure-pages@v5
