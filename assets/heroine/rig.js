@@ -254,8 +254,8 @@ const HeroRig=(()=>{
     arm(false);
    }else part('body');
    switch(wear){
-    case 'robe':case 'stole':
-     shape('M420 269L482 266L511 540L452 1054L366 983L472 521Z M580 271L620 294L626 524L702 1000L631 1068L588 523Z',wear==='stole'?white:base,gold,8);
+    case 'stole':
+     shape('M420 269L482 266L511 540L452 1054L366 983L472 521Z M580 271L620 294L626 524L702 1000L631 1068L588 523Z',white,gold,8);
      gem(435,913,43);gem(650,910,43);break;
     case 'mantle':case 'fur':
      if(trim(wear==='fur'?4:5,323,185,370,205))break;

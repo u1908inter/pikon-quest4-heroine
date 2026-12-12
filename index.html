@@ -223,14 +223,28 @@ button.acell{text-align:left;font:inherit;font-size:11px;cursor:pointer;display:
 .go.rback{max-width:360px;margin:22px auto 0;height:58px;font-size:20px;border-radius:14px;clip-path:none;box-shadow:none}
 .res.lose{--rl:#ff5a7a;--rb:rgba(255,255,255,.12);background:#110d17;background-image:radial-gradient(ellipse 120% 50% at 50% 0%,rgba(150,30,70,.45),transparent 70%),radial-gradient(rgba(255,255,255,.04) 1px,transparent 1px);background-size:auto,5px 5px;color:#f1ecf6}
 .res.lose .big{color:#fff;text-shadow:0 0 28px rgba(255,70,110,.45)}
-.res.lose .rgrid div,.res.lose .fi{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.09)}.res.lose .fi{border-left:4px solid var(--rc)}
-.res.lose .fi .nm{filter:brightness(1.5) saturate(.9)}
 .res.lose .go.rback{background:#f1ecf6;color:#110d17;border-color:#f1ecf6}
-.res.lose .story{border-color:var(--rl)}
-.res.win{--rl:var(--ac);--rb:rgba(21,19,26,.15)}
-.res.win .rhead{background:linear-gradient(160deg,#ffe27a 0%,#ffd34e 45%,transparent 46%)}
-.res.win .big{color:var(--ink);text-shadow:4px 4px 0 #fff}
-.res.win .rgrid div,.res.win .fi{background:#fffdf7;border:2px solid var(--ink)}.res.win .fi{border-left:5px solid var(--rc)}
+.res.lose{--rl:#ff9eb2}
+.res.win{--rl:#f1ce87;--rb:#786548}
+.res.win .big{color:#ffe2a1;text-shadow:0 3px 5px #120d18}
+.res .rhead{padding:38px 16px 18px}
+.res .rhead::before{display:none}
+.res .sub span{color:#fff5dd;opacity:1;background:#27212e;border-color:#998463}
+.res .rgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.res .rgrid div,.res .fi{background:#292432;color:#fff9ef;border:1px solid #786548}
+.res .rgrid div{padding:12px}
+.res .rgrid small{font-size:11px;letter-spacing:.12em}
+.res .rgrid b{font-size:clamp(24px,7.5vw,30px);margin:4px 0}
+.res .rgrid i,.res .fi .ds{font-size:13px;line-height:1.55;color:#e3dce9;opacity:1}
+.res .rlab{font-size:14px;letter-spacing:.15em}
+.res .fi{border-left:5px solid var(--rc)}
+.res .fi .nm{font-size:15px;color:#fff9ef;color:color-mix(in srgb,var(--rc) 32%,white)}
+.res .achr p{color:#ffda88}
+.res .achr p.gr{color:#e4d6ff;font-size:14px}
+.res .story{border-color:var(--rl);font-size:14px}
+.res .unl{background:#292432;border-color:var(--jc);box-shadow:none}
+.res table.rx{min-width:min(300px,100%)}
+@media(max-width:350px){.res .rgrid div{padding:10px 8px}.res .big{font-size:44px}}
 @keyframes rIn{from{opacity:0;letter-spacing:.5em;filter:blur(6px)}to{opacity:1}}
 @keyframes rUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 .dbgt{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}.dbgt button{font:inherit;font-size:12px;border:2px solid var(--ink);background:var(--card);color:var(--ink);padding:6px 8px}.dbgt small{font-size:9px;color:#d9002a;margin-left:3px}
@@ -539,7 +553,7 @@ JUST とジャスト回避のあとは「ひらめき」やすい。技は U・I
 </div>
 <div id="title"><div class="tbg"></div><p class="tk">PIKON QUEST</p><h1 class="tth">ピコーン・<br>クエスト<span>4</span></h1><canvas id="titleCv" width="176" height="200"></canvas><p id="tTitle" class="tttl" hidden></p><p class="tap">タップしてはじめる</p><p class="tf">つくった人：u1908inter　ver.2026.12.12</p></div>
 <script src="assets/scene/world.js"></script>
-<script src="assets/heroine/rig.js?v=2"></script>
+<script src="assets/heroine/rig.js?v=3"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -1108,7 +1122,7 @@ function finish(){const k=G.end.k,L=G.L,t=G.t;let asv=0;const rg=ranchGift();sho
  const abr=abyssResult(k);const endNow=k==='clear'&&!G.ab&&!G.sp&&L===MAXL&&!S.ending,goldOk=k==='clear'&&!G.ab&&!G.sp&&L>=5&&!G.hurtN,greedOk=k==='clear'&&!G.sp&&G.greed;if(endNow)S.ending=1;if(k==='clear'&&!G.sp){S.st.streak++;if(L>=5&&S.st.streak>=5)S.st.p5=1}else S.st.streak=0;checkUnlock();const nu=G.newJ||[];
  save();const f=G.found.filter(i=>i.rar>=1).sort((a,b)=>b.rar-a.rar);
  const win=k==='clear',xr=abr+dailyResult(k),rm=G.rooms&&!win?ROOMN[G.room]:'';$('#res').className='ov res '+(win?'win':'lose');$('#res').innerHTML=`<div class="rhead"><p class="rk">${win?'STAGE CLEAR':'DEFEATED'}</p><p class="big">${win?'撃破':'力尽きた'}</p><p class="sub"><span>${TH.n}</span><span>第${L}層</span>${rm?`<span>${rm}（${G.room}/4）</span>`:''}</p></div><div class="rgrid"><div><small>TIME</small><b>${fmt(t)}</b><i>時間</i></div><div><small>MAX COMBO</small><b>${G.maxc}</b><i>最大コンボ</i></div><div><small>JUST</small><b>${G.jc}</b><i>JUSTとジャスト回避</i></div><div><small>LOOT</small><b>${G.found.length}</b><i>拾った装備${asv?'（自動分解 '+asv+'）':''}</i></div></div>${xr?`<table class="rx">${xr}</table>`:''}${goldOk?'<button class="go gold" data-sp="gold">黄金の間へ（ノーダメージ突破のごほうび）</button>':''}${greedOk?'<button class="go greedb" data-sp="greed">金色の裂け目へ（欲張りスライムの隠れ家）</button>':''}${k==='clear'&&!G.ab&&STORY[L]?`<p class="story">${STORY[L][2]}</p>`:''}${endNow?'<button class="go" id="toEnd">エンディングへ</button>':''}${nu.map(j=>`<p class="unl" style="--jc:${JOBS[j].c}">新しいジョブ「${JOBS[j].n}」が開放された！</p>`).join('')}${f.length?`<p class="rlab">手に入れた装備</p>`:''}<div class="found">${f.map(i=>`<div class="fi" style="--rc:${RCL[i.rar]}"><span class="nm">${esc(i.n)}</span><span class="ds">${esc(desc(i))}</span></div>`).join('')}</div><button class="go rback" id="back">拠点にもどる</button>`;
- G=null;stick=null;$('#pad').hidden=true;fit();$('#res').hidden=false;if(rg)setTimeout(()=>toast(rg),500);$('#back').onclick=()=>{$('#res').hidden=true;camp()}}
+ G=null;stick=null;$('#pad').hidden=true;fit();$('#res').hidden=false;$('#res').scrollTop=0;if(rg)setTimeout(()=>toast(rg),500);$('#back').onclick=()=>{$('#res').hidden=true;camp()}}
 /* 大きな数は K・M・B・T でまとめる（1,234→1.2K、56,789→57K、1,234,567→1.2M） */
 function kfmt(n){n=Math.round(+n||0);const a=Math.abs(n);if(a<10000)return''+n;const U=[[1e12,'T'],[1e9,'B'],[1e6,'M'],[1e3,'K']];for(const[v,u]of U)if(a>=v){const x=n/v;return(Math.abs(x)<10?x.toFixed(1).replace(/\.0$/,''):Math.round(x))+u}return''+n}
 const fmt=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
