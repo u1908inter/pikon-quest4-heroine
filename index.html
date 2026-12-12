@@ -553,7 +553,7 @@ JUST とジャスト回避のあとは「ひらめき」やすい。技は U・I
 </div>
 <div id="title"><div class="tbg"></div><p class="tk">PIKON QUEST</p><h1 class="tth">ピコーン・<br>クエスト<span>4</span></h1><canvas id="titleCv" width="176" height="200"></canvas><p id="tTitle" class="tttl" hidden></p><p class="tap">タップしてはじめる</p><p class="tf">つくった人：u1908inter　ver.2026.12.12</p></div>
 <script src="assets/scene/world.js"></script>
-<script src="assets/heroine/rig.js?v=6"></script>
+<script src="assets/heroine/rig.js?v=7"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -1161,7 +1161,7 @@ function draw(rdt){rt+=rdt;rdtH=rdt;g.setTransform(SC,0,0,SC,0,0);g.imageSmoothi
   if(!e.dead&&e.aff&&e.aff.length&&!e.d.elite&&!e.d.boss){g.font='700 9px "M PLUS Rounded 1c",sans-serif';g.textAlign='center';g.fillStyle=AFF[e.aff[0]].c;g.fillText(AFF[e.aff[0]].n,x,y-Math.max(e.r*2.6,s*15+7)*k)}
   drawShield(e,x,y,k);}
  // 自キャラが隠れないよう、上からうっすら重ねて描き、頭上に目印を出す
- farHaze();drawEB();drawEnch();drawDangle();drawCharge();{g.save();g.globalAlpha=.42;drawHero(P);g.restore()}
+ farHaze();drawEB();drawEnch();drawCharge();{g.save();g.globalAlpha=.42;drawHero(P);g.restore()}
  // ひと続きの攻撃の輪
  const el=G.t-P.sw,W=JW(),mid=(W.a+W.b)/2;if(el>W.min&&el<W.end&&!G.end){const[x,y,k]=pj(P.x,P.y),r=Math.max(15,15+34*(mid-.02-el)/(mid-.02-W.min)),perfect=el>=W.a&&el<=W.b;g.save();g.globalCompositeOperation='lighter';g.strokeStyle=perfect?'rgba(255,211,78,.95)':'rgba(255,255,255,.45)';g.lineWidth=perfect?3:1.5;g.beginPath();g.ellipse(x,y-14*k,r*k,r*.8*k,0,0,TAU);g.stroke();if(perfect){g.fillStyle='rgba(255,211,78,.18)';g.fill()}g.restore()}
  // 効果
@@ -1182,11 +1182,7 @@ function draw(rdt){rt+=rdt;rdtH=rdt;g.setTransform(SC,0,0,SC,0,0);g.imageSmoothi
    g.fillStyle=PL.s;g.strokeStyle='#15131a';g.lineWidth=1;g.beginPath();g.roundRect(1*sc,(f.side>0?2:-4.4)*sc,3.4*sc,2.4*sc,1*sc);g.fill();g.stroke();g.restore();continue}
   if(f.k==='impact'){const[x,y,k]=pj(f.x,f.y),cy=y-15*k,r=((f.big?26:16)*(.4+p*.8))*k;g.save();g.globalCompositeOperation='source-over';g.globalAlpha=1-p;g.fillStyle=f.big?'#ffd34e':'#ffffff';g.strokeStyle='#15131a';g.lineWidth=2;g.beginPath();for(let i=0;i<16;i++){const a=i/16*TAU,rr=i%2?r*.45:r;i?g.lineTo(x+Math.cos(a)*rr,cy+Math.sin(a)*rr*.75):g.moveTo(x+Math.cos(a)*rr,cy+Math.sin(a)*rr*.75)}g.closePath();g.stroke();g.fill();
    if(p<.6){g.font='800 '+Math.round((f.big?15:11)*k)+'px "M PLUS Rounded 1c",sans-serif';g.textAlign='center';g.lineWidth=3;g.strokeText(f.big?'ドゴッ':'ドッ',x,cy-r-3);g.fillStyle='#fff';g.fillText(f.big?'ドゴッ':'ドッ',x,cy-r-3)}g.restore();continue}
-  if(f.k==='whip'){const N=16,ex=p<.38?1-Math.pow(1-p/.38,3):1-Math.pow((p-.38)/.62,1.6)*.85,L=f.r*ex,sw=Math.min(1,p/.45),pts=[];
-   for(let i=0;i<=N;i++){const q=i/N,lag=Math.max(0,sw-q*.35),an=f.a+f.dir*(lag-.5)*f.arc*.9,d=L*q,wv=Math.sin(q*9-p*26)*(1-q*.4)*7*(1-p);pts.push(pj(f.x+Math.cos(an)*d-Math.sin(an)*wv,f.y+Math.sin(an)*d+Math.cos(an)*wv))}
-   const al=p<.7?1:1-(p-.7)/.3;g.save();g.globalCompositeOperation='source-over';g.lineCap='round';g.lineJoin='round';
-   for(const [w,c] of [[6,`rgba(21,19,26,${.75*al})`],[3.6,f.just?`rgba(255,200,90,${al})`:`rgba(122,74,42,${al})`],[1.2,`rgba(255,240,210,${.7*al})`]]){g.lineWidth=w*Math.max(.7,1-p*.5);g.strokeStyle=c;g.beginPath();pts.forEach(([x,y,k],i)=>{const yy=y-(14+10*Math.sin(i/N*Math.PI)*(1-sw*.6))*k;i?g.lineTo(x,yy):g.moveTo(x,yy)});g.stroke()}
-   if(p<.6){g.globalAlpha=.25*(1-p/.6);g.strokeStyle=f.just?'#ffd34e':'#fff';g.lineWidth=6;g.beginPath();const sp=pts.slice(-5);sp.forEach(([x,y,k],i)=>{i?g.lineTo(x,y-14*k):g.moveTo(x,y-14*k)});g.stroke()}g.restore();continue}
+  if(f.k==='whip')continue; // Drawn with the heroine so the cord stays attached.
   if(f.k==='crack'){const[x,y,k]=pj(f.x,f.y),cy=y-14*k,r=(6+16*p)*k;g.save();g.globalCompositeOperation='source-over';g.globalAlpha=1-p;g.strokeStyle=f.just?'#ffd34e':'#ffffff';g.lineWidth=2;g.beginPath();for(let i=0;i<8;i++){const a=i/8*TAU+.3,r0=i%2?r*.45:r*.2;g.moveTo(x+Math.cos(a)*r0,cy+Math.sin(a)*r0*.7);g.lineTo(x+Math.cos(a)*r,cy+Math.sin(a)*r*.7)}g.stroke();g.fillStyle='#fff';g.beginPath();g.arc(x,cy,3*(1-p)*k+1,0,TAU);g.fill();if(p<.5){g.font='800 '+Math.round(11*k)+'px "M PLUS Rounded 1c",sans-serif';g.textAlign='center';g.lineWidth=3;g.strokeStyle='#15131a';g.strokeText('パシッ',x,cy-r-4);g.fillStyle=f.just?'#ffd34e':'#fff';g.fillText('パシッ',x,cy-r-4)}g.restore();continue}
   if(f.k==='slash'){const[x,y,k,vy]=pj(f.x,f.y+16),c=f.just?'255,211,78':'255,255,255';g.save();g.translate(x,y-16*k);g.scale(k,vy);g.rotate(f.a);g.fillStyle=`rgba(${c},${.75*(1-p)})`;g.beginPath();const a0=-f.arc/2+(f.step===1?f.arc*.1:0),a1=f.arc/2;g.arc(0,0,f.r,a0,a1);g.arc(0,0,f.r*(.55+.25*p),a1,a0,true);g.closePath();g.fill();if(f.just){g.strokeStyle=`rgba(255,240,180,${1-p})`;g.lineWidth=2;g.beginPath();g.arc(0,0,f.r+4,a0,a1);g.stroke()}g.restore()}
   else if(f.k==='spin'){const[x,y0,k,vy]=pj(f.x,f.y+12),y=y0-12*k,rr=f.r*(.4+.6*p);g.strokeStyle=`rgba(255,240,170,${1-p})`;g.lineWidth=(10*(1-p)+2)*k;g.beginPath();g.ellipse(x,y,rr*k,rr*vy,0,0,TAU);g.stroke();for(let i=0;i<3+f.lv;i++){const a=p*TAU*1.5+i*TAU/(3+f.lv);g.fillStyle=`rgba(255,255,255,${1-p})`;g.fillRect(x+Math.cos(a)*f.r*.8*k-2,y+Math.sin(a)*f.r*.8*vy-2,4,4)}}
@@ -1254,7 +1250,7 @@ function drawHero(P){
  g.save();
  if(P.inv>0&&!P.dash)g.globalAlpha*=.72+.28*Math.sin(rt*12)**2;
  g.imageSmoothingEnabled=true;
- HeroRig.draw(g,S.job,x,y,88*k,rt,P.artMove,P.runCycle,elapsed>=0&&elapsed<.32?elapsed/.32:1,P.artDir||1);
+ HeroRig.draw(g,S.job,x,y,88*k,rt,P.artMove,P.runCycle,elapsed>=0&&elapsed<.32?elapsed/.32:1,P.artDir||1,S.job==='mamono'?whipRibbon(P):null);
  g.restore();
 }
 /* HUD：紙とインクの札に、ジョブの色 */
@@ -1470,9 +1466,41 @@ function updDangle(dt){const P=G.P,J=job(),on=J.wt==='whip'&&heldAtk()&&!G.end&&
  for(let i=N-4;i<=N;i++){const pt=P.wr[i],v=Math.hypot(pt.x-pt.px,pt.y-pt.py)/Math.max(dt,1e-3);if(v<160)continue;
   for(const e of G.E){if(e.dead||(e.wh||0)>G.t)continue;if(Math.hypot(e.x-pt.x,e.y-pt.y)>e.r+7)continue;e.wh=G.t+.22;const sp=Math.min(1,v/700),a=Math.atan2(pt.y-pt.py,pt.x-pt.px);
    damage(e,ST.atk*(.3+sp*.55)*(1+wtr('spin')/100),{kx:Math.cos(a)*(60+sp*240),ky:Math.sin(a)*(60+sp*240),src:'whip'});part(pt.x,pt.y-pt.h,4,sp>.5?'#ffd34e':'#fff',100,1);noise(.025,.06,5000)}}}
-function drawDangle(){const P=G.P;if(!P.dang||!P.wr)return;const pts=P.wr.map(q=>{const[x,y,k]=pj(q.x,q.y);return[x,y-q.h*k]});g.save();g.globalCompositeOperation='source-over';g.lineCap='round';g.lineJoin='round';
- for(const[w,c]of[[6,'rgba(21,19,26,.75)'],[3.6,'#7a4a2a'],[1.2,'rgba(255,240,210,.7)']]){g.lineWidth=w;g.strokeStyle=c;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.stroke()}
- const t=pts[pts.length-1];g.fillStyle='#5a3010';g.beginPath();g.arc(t[0],t[1],2.6,0,TAU);g.fill();g.restore()}
+// Use the existing projected effect and held-animation points without changing simulation.
+const heldCord=new WeakMap();
+function whipRibbon(P){
+ if(P.dang&&P.wr?.length>1){
+  const last=heldCord.get(P);
+  const since=last?.wr===P.wr?last.since:rt;
+  const points=P.wr.map(q=>{
+  const [x,y,k]=pj(q.x,q.y);return [x,y-q.h*k];
+  });
+  const mix=Math.min(1,(rt-since)/.09);
+  heldCord.set(P,{wr:P.wr,points,mix,since,time:rt});
+  return {mix,points};
+ }
+ let f;
+ for(let i=G.FX.length-1;i>=0;i--){
+  const fx=G.FX[i];
+  if(fx.k==='whip'&&!fx.dead){f=fx;break}
+ }
+ const held=heldCord.get(P);
+ if(!f&&held&&rt-held.time<.13){
+  return {points:held.points,mix:held.mix*(1-(rt-held.time)/.13)};
+ }
+ heldCord.delete(P);
+ if(!f)return null;
+ const p=Math.min(1,f.t/f.d),sw=Math.min(1,p/.45);
+ const ex=p<.38?1-(1-p/.38)**3:1-((p-.38)/.62)**1.6*.85;
+ const points=Array.from({length:17},(_,i)=>{
+  const q=i/16,lag=Math.max(0,sw-q*.35),an=f.a+f.dir*(lag-.5)*f.arc*.9;
+  const d=f.r*ex*q,wv=Math.sin(q*9-p*26)*(1-q*.4)*7*(1-p);
+  const [x,y,k]=pj(f.x+Math.cos(an)*d-Math.sin(an)*wv,f.y+Math.sin(an)*d+Math.cos(an)*wv);
+  return [x,y-(14+10*Math.sin(q*Math.PI)*(1-sw*.6))*k];
+ });
+ const t=Math.min(1,p/.25,(1-p)/.37);
+ return {points,mix:t*t*(3-2*t),just:f.just};
+}
 /* ---------- ため攻撃（攻撃ボタン長押しで離す） ---------- */
 const CHG={kenshi:'回転斬り',kari:'ため撃ち',mahou:'大魔弾',bu:'発勁',tozoku:'乱れ投げ',soryo:'大地割り'};
 function updCharge(dt){const P=G.P,J=job(),h=heldAtk();if(!CHG[S.job]||G.end){P.chg=0;return}
