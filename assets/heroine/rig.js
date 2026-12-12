@@ -22,9 +22,9 @@ const HeroRig=(()=>{
  const styles={
   kenshi:['#3447bc','#86ceff','blade','sash'],
   mahou:['#773bbe','#dfabff','crystal','robe'],
-  kari:['#207654','#9bec9c','bow','mantle'],
+  kari:['#207654','#9bec9c','bow','sash'],
   bu:['#b93416','#ffae47','fist','wrap'],
-  mamono:['#a22351','#ffa2cb','whip','fur'],
+  mamono:['#a22351','#ffa2cb','whip','cape'],
   tozoku:['#0e6572','#51e0d3','knife','belt'],
   soryo:['#d5b97f','#fff8da','hammer','ivory'],
   mken:['#452492','#a28aff','rune','coat'],
@@ -228,7 +228,7 @@ const HeroRig=(()=>{
     shape('M396 172Q349 383 273 504Q240 568 278 622M374 276Q262 595 348 651M390 304Q302 584 389 645M436 301Q344 575 420 638',null,'#47424e',4);
     shape('M406 181Q335 443 276 590M426 178Q384 493 327 625M523 182L568 555',null,'#393443',9);
    });
-   if(['robe','veil','coat','plate','fur'].includes(wear)){
+   if(['robe','veil','coat','plate','cape'].includes(wear)){
     const tail=wear==='robe'?1360:wear==='veil'?1240:1030;
     shape('M387 254Q348 685 '+(178-195*m)+' '+tail+'L488 902L715 '+(tail-70)+'L591 290Z',base,gold,9);
    }
@@ -253,24 +253,7 @@ const HeroRig=(()=>{
     c.clip('evenodd');c.drawImage(im,0,0,1024,1536);c.restore();
     arm(false);
    }else part('body');
-   const shoulderWrap=wear==='fur'||wear==='mantle';
-   if(shoulderWrap)arm(true);
    switch(wear){
-    case 'mantle':case 'fur':
-     // Anchor the clasp to the neckline. The far shoulder is foreshortened.
-     if(extras.naturalWidth){
-      const a=extras.naturalWidth/3,fur=wear==='fur',sx=fur?a:2*a;
-      const near=fur?205:201,far=fur?123:118,h=fur?183:192;
-      c.save();c.translate(550,276);c.rotate(.13);
-      const top=-(fur?.35:.39)*h;
-      // Keep the jewel symmetrical. Only the fabric on either side changes width.
-      const half=35;
-      c.drawImage(extras,sx,a,a*.38,a,-near,top,near-half+1,h);
-      c.drawImage(extras,sx+a*.62,a,a*.38,a,half-1,top,far-half+1,h);
-      c.drawImage(extras,sx+a*.38,a,a*.24,a,-half,top,half*2,h);
-      c.restore();
-     }
-     break;
     case 'wrap':case 'scarf':
      if(trim(3,96,149,422,289))break;
      shape('M452 213L554 225L594 276L457 288L280 368L78 301L314 281Z',light,ink);
@@ -287,7 +270,7 @@ const HeroRig=(()=>{
      shape('M464 373L563 414L648 374L617 493L554 565L477 493Z',wear==='plate'?'#c7d8ed':base,gold,10);
      shape('M475 439L555 484L629 438L556 524Z',ink,gold,6);gem(557,431,57);break;
    }
-   if(!shoulderWrap)arm(true);
+   arm(true);
    if(wear==='wing'&&!trim(6,253,147,218,250))shape('M416 291L259 176L309 283L224 248L335 391Z M393 310L306 261',base,light,9);
   });
   c.restore();
