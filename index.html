@@ -1231,12 +1231,13 @@ function articulatedHero(ctx,im,w,h,phase,move,dash,attack,weapon){
  for(let j=0;j<M;j++)for(let i=0;i<N;i++){const a=[i*W/N,j*H/M],b=[(i+1)*W/N,j*H/M],c=[(i+1)*W/N,(j+1)*H/M],d=[i*W/N,(j+1)*H/M],p=verts[j][i],q=verts[j][i+1],r=verts[j+1][i+1],t=verts[j+1][i];tri(a,b,c,p,q,r);tri(a,c,d,p,r,t)}
 }
 const swordFrames={};for(const [name,count] of Object.entries({idle:7,walk:12,run:12,attack:16,dodge:10,hit:6})){swordFrames[name]=Array.from({length:count},(_,i)=>{const im=new Image();im.src='assets/heroine/jobs/kenshi/'+name+'_'+i+'.png';return im})}
+const swordRunV2=Array.from({length:16},(_,i)=>{const im=new Image();im.src='assets/heroine/jobs/kenshi/run_v2_'+i+'.png';return im});
 function swordAnimation(P,moving){
  if(S.job!=='kenshi')return null;
  const elapsed=G.t-P.sw,name=P.dash>0?'dodge':elapsed>=0&&elapsed<.32?'attack':P.inv>0?'hit':moving?'run':'idle';
  const last=P.spriteClock??rt,dt=Math.max(0,Math.min(.05,rt-last));P.spriteClock=rt;
  if(P.spriteState!==name){P.spritePrevious=P.spriteCurrent;P.spriteState=name;P.spriteStart=rt}
- const a=swordFrames[name],t=Math.max(0,rt-P.spriteStart);
+ const a=name==='run'&&swordRunV2.every(readyArt)?swordRunV2:swordFrames[name],t=Math.max(0,rt-P.spriteStart);
  if(name==='run')P.runCycle=((P.runCycle||0)+dt*24*Math.max(.45,P.artMove||0))%a.length;
  const pos=name==='run'?P.runCycle:name==='idle'?t*7%a.length:name==='attack'?Math.min(a.length-1,elapsed/.32*a.length):Math.min(a.length-1,t*24);
  const i=Math.floor(pos),im=a[i];if(!readyArt(im))return null;
