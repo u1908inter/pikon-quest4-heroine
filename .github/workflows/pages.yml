@@ -19,7 +19,11 @@ jobs:
         run: |
           if [ -f job_portraits.zip ]; then unzip -o job_portraits.zip; fi
           if [ -f job_portraits_refined.zip ]; then unzip -o job_portraits_refined.zip; fi
-          if [ -f swordswoman_animation.zip ]; then unzip -o swordswoman_animation.zip; fi
+          for f in swordswoman_animation*.zip; do
+            if [ -f "$f" ]; then unzip -o "$f"; fi
+          done
+          test -f assets/heroine/jobs/kenshi/idle_0.png
+          test -f assets/heroine/jobs/kenshi/run_11.png
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
