@@ -1234,11 +1234,13 @@ const swordFrames={};for(const [name,count] of Object.entries({idle:7,walk:12,ru
 const swordRunV2=Array.from({length:16},(_,i)=>{const im=new Image();im.src='assets/heroine/jobs/kenshi/run_v2_'+i+'.png';return im});
 const jobRunFrames={kenshi:swordRunV2};
 function jobRunSet(key){return jobRunFrames[key]||(jobRunFrames[key]=Array.from({length:16},(_,i)=>{const im=new Image();im.src='assets/heroine/jobs/'+key+'/run_v2_'+i+'.png';return im}))}
+const jobIdleV2={};
+function idleJobV2(key){if(!jobIdleV2[key]){const im=new Image();im.src='assets/heroine/jobs/'+key+'/idle_v2.png';jobIdleV2[key]=im}return jobIdleV2[key]}
 function swordAnimation(P,moving){
  const elapsed=G.t-P.sw,name=P.dash>0?'dodge':elapsed>=0&&elapsed<.32?'attack':P.inv>0?'hit':moving?'run':'idle';
  const last=P.spriteClock??rt,dt=Math.max(0,Math.min(.05,rt-last));P.spriteClock=rt;
  if(P.spriteJob!==S.job){P.spritePrevious=null;P.spriteCurrent=null;P.spriteState=null;P.spriteJob=S.job;P.runCycle=0}if(P.spriteState!==name){P.spritePrevious=P.spriteCurrent;P.spriteState=name;P.spriteStart=rt}
- const frames=jobRunSet(S.job);if(S.job!=='kenshi'&&(name!=='run'||!frames.every(readyArt)))return null;const a=name==='run'&&frames.every(readyArt)?frames:swordFrames[name],t=Math.max(0,rt-P.spriteStart);
+ const frames=jobRunSet(S.job),idle=idleJobV2(S.job);if(name!=='run'&&readyArt(idle)){P.spriteCurrent=idle;return {im:idle,next:idle,mix:0,previous:P.spritePrevious,transition:Math.min(1,(rt-P.spriteStart)/.09)}}if(S.job!=='kenshi'&&(name!=='run'||!frames.every(readyArt)))return null;const a=name==='run'&&frames.every(readyArt)?frames:swordFrames[name],t=Math.max(0,rt-P.spriteStart);
  if(name==='run')P.runCycle=((P.runCycle||0)+dt*24*Math.max(.45,P.artMove||0))%a.length;
  const pos=name==='run'?P.runCycle:name==='idle'?t*7%a.length:name==='attack'?Math.min(a.length-1,elapsed/.32*a.length):Math.min(a.length-1,t*24);
  const i=Math.floor(pos),im=a[i];if(!readyArt(im))return null;
