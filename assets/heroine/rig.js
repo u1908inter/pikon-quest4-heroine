@@ -26,7 +26,7 @@ const HeroRig=(()=>{
   bu:['#b93416','#ffae47','fist','wrap'],
   mamono:['#a22351','#ffa2cb','whip','fur'],
   tozoku:['#0e6572','#51e0d3','knife','belt'],
-  soryo:['#d5b97f','#fff8da','hammer','stole'],
+  soryo:['#d5b97f','#fff8da','hammer','ivory'],
   mken:['#452492','#a28aff','rune','coat'],
   ninja:['#302744','#e44357','twin','scarf'],
   mono:['#88553c','#d6b587','dirk','leather'],
@@ -253,25 +253,33 @@ const HeroRig=(()=>{
     c.clip('evenodd');c.drawImage(im,0,0,1024,1536);c.restore();
     arm(false);
    }else part('body');
+   const shoulderWrap=wear==='fur'||wear==='mantle';
+   if(shoulderWrap)arm(true);
    switch(wear){
-    case 'stole':
-     shape('M420 269L482 266L511 540L452 1054L366 983L472 521Z M580 271L620 294L626 524L702 1000L631 1068L588 523Z',white,gold,8);
-     gem(435,913,43);gem(650,910,43);break;
     case 'mantle':case 'fur':
-     if(trim(wear==='fur'?4:5,323,185,370,205))break;
-     shape('M343 323L400 222L510 277L612 242L688 350L626 319L647 362L515 313L377 374L392 331Z',wear==='fur'?'#e3c6b4':base,gold,7);
-     gem(517,290,44);break;
+     // Anchor the clasp to the neckline. The far shoulder is foreshortened.
+     if(extras.naturalWidth){
+      const a=extras.naturalWidth/3,fur=wear==='fur',sx=fur?a:2*a;
+      const near=fur?205:201,far=fur?123:118,h=fur?183:192;
+      c.save();c.translate(550,276);c.rotate(.13);
+      const top=-(fur?.35:.39)*h;
+      // Keep the jewel symmetrical. Only the fabric on either side changes width.
+      const half=35;
+      c.drawImage(extras,sx,a,a*.38,a,-near,top,near-half+1,h);
+      c.drawImage(extras,sx+a*.62,a,a*.38,a,half-1,top,far-half+1,h);
+      c.drawImage(extras,sx+a*.38,a,a*.24,a,-half,top,half*2,h);
+      c.restore();
+     }
+     break;
     case 'wrap':case 'scarf':
      if(trim(3,96,149,422,289))break;
      shape('M452 213L554 225L594 276L457 288L280 368L78 301L314 281Z',light,ink);
      shape('M434 534L655 551L675 606L410 574Z',light,gold,5);break;
     case 'belt':case 'leather':
-     shape('M418 246L453 248L655 556L623 572Z','#47283a',gold,5);
      if(trim(7,347,517,179,158))break;
      shape('M377 582L470 564L482 658L367 676Z M406 594L416 653',base,gold,8);break;
     case 'coat':case 'veil':
-     shape('M346 263Q385 208 415 209Q445 277 551 296Q609 275 625 230L659 327L549 330Q453 334 346 263Z',base,gold,7);
-     gem(550,313,47);gem(536,587,51);break;
+     gem(536,587,51);break;
     case 'stars':
      for(let i=0;i<5;i++)gem(409+58*i,601+Math.abs(i-2)*24,i===2?62:33);break;
     case 'plate':case 'wing':
@@ -279,7 +287,7 @@ const HeroRig=(()=>{
      shape('M464 373L563 414L648 374L617 493L554 565L477 493Z',wear==='plate'?'#c7d8ed':base,gold,10);
      shape('M475 439L555 484L629 438L556 524Z',ink,gold,6);gem(557,431,57);break;
    }
-   arm(true);
+   if(!shoulderWrap)arm(true);
    if(wear==='wing'&&!trim(6,253,147,218,250))shape('M416 291L259 176L309 283L224 248L335 391Z M393 310L306 261',base,light,9);
   });
   c.restore();
