@@ -553,7 +553,7 @@ JUST とジャスト回避のあとは「ひらめき」やすい。技は U・I
 </div>
 <div id="title"><div class="tbg"></div><p class="tk">PIKON QUEST</p><h1 class="tth">ピコーン・<br>クエスト<span>4</span></h1><canvas id="titleCv" width="176" height="200"></canvas><p id="tTitle" class="tttl" hidden></p><p class="tap">タップしてはじめる</p><p class="tf">つくった人：u1908inter　ver.2026.12.12</p></div>
 <script src="assets/scene/world.js"></script>
-<script src="assets/heroine/rig.js?v=5"></script>
+<script src="assets/heroine/rig.js?v=6"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -1309,8 +1309,9 @@ function loop(ts){requestAnimationFrame(loop);FRB=0;const dt=Math.min(.033,(ts-l
  draw(dt);warmStep();if(!G&&S&&S.job&&!$('#camp').hidden)drawShow()}
 const hcv=$('#heroCv'),hg=hcv.getContext('2d');
 function drawShow(){
+ const inset=S.job==='kenshi'?'11%':'';if(hcv.style.left!==inset)hcv.style.left=inset;
  hg.clearRect(0,0,hcv.width,hcv.height);
- HeroRig.draw(hg,S.job,hcv.width/2,hcv.height,hcv.height*.98,rt);
+ HeroRig.draw(hg,S.job,hcv.width*(S.job==='kenshi'? .26 : .5),hcv.height,hcv.height*.98,rt);
 }
 
 /* ---------- カード ---------- */
@@ -2354,7 +2355,7 @@ addEventListener('keydown',e=>{if(G&&G.hintP){if(e.code==='Enter'||e.code==='Esc
 
 /* タイトル画面：タップで音を鳴らして始める */
 (function(){const t=$('#title');if(!t)return;if(navigator.webdriver&&!location.hash.includes('title')){t.hidden=true;return}let on=true,a=0;const cv=$('#titleCv'),x=cv.getContext('2d');x.imageSmoothingEnabled=false;
- const spin=()=>{if(!on)return;x.clearRect(0,0,cv.width,cv.height);x.imageSmoothingEnabled=true;HeroRig.draw(x,S&&S.job,cv.width/2,cv.height,cv.height*.98,rt);requestAnimationFrame(spin)};requestAnimationFrame(spin);
+ const spin=()=>{if(!on)return;x.clearRect(0,0,cv.width,cv.height);x.imageSmoothingEnabled=true;HeroRig.draw(x,S&&S.job,cv.width*((!S?.job||S.job==='kenshi')? .29 : .5),cv.height,cv.height*.98,rt);requestAnimationFrame(spin)};requestAnimationFrame(spin);
  const go=e=>{if(!on)return;e&&e.stopPropagation();on=false;au();[523,659,784,1047].forEach((f,i)=>tone('square',f,.12,.05,0,i*.08));bgm(S&&S.job?'camp':BGM.want||'camp');t.classList.add('out');setTimeout(()=>{t.hidden=true},480)};
  t.addEventListener('click',go);addEventListener('keydown',e=>{if(on&&(e.code==='Enter'||e.code==='Space')){e.preventDefault();go()}},true)})();
 
@@ -3246,7 +3247,7 @@ window.addEventListener('error',e=>{try{const m0=String(e.message||'');let hh=0;
 function jobCv(k){
  const c=document.createElement('canvas');c.width=128;c.height=150;c.className='pv';
  const ctx=c.getContext('2d');
- const paint=()=>{ctx.clearRect(0,0,128,150);HeroRig.draw(ctx,k,64,130,128);ctx.fillStyle='#201c26';ctx.fillRect(0,130,128,20);ctx.fillStyle=JOBS[k].c;ctx.fillRect(0,130,4,20);ctx.fillStyle='#ead7a5';ctx.font='bold 13px sans-serif';ctx.textAlign='center';ctx.fillText(JOBS[k].w,64,145);};
+ const paint=()=>{ctx.clearRect(0,0,128,150);HeroRig.draw(ctx,k,k==='kenshi'?47:64,130,128);ctx.fillStyle='#201c26';ctx.fillRect(0,130,128,20);ctx.fillStyle=JOBS[k].c;ctx.fillRect(0,130,4,20);ctx.fillStyle='#ead7a5';ctx.font='bold 13px sans-serif';ctx.textAlign='center';ctx.fillText(JOBS[k].w,64,145);};
  if(HeroRig.art.naturalWidth)paint();
  HeroRig.ready.then(paint);
  return c;

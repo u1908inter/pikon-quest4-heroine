@@ -151,6 +151,35 @@ const HeroRig=(()=>{
    shape('M-112 -131L0 -88L112 -131L83 -76L0 -53L-83 -76Z',base,gold,8);gem(0,-77,31);
    if(w==='rune')for(let n=0;n<4;n++)gem(0,-177-n*86,26,'#5334c5');
   }
+  // Wrist and fingers share the sword's local frame. Keep the pommel behind
+  // the wrist and the fingers in front of the handle.
+  function swordHand(angle){
+   c.save();c.translate(800,738);
+   c.rotate(angle);
+   gear(false);
+   c.rotate(-angle);
+   const leather=c.createLinearGradient(-28,-26,23,24);
+   leather.addColorStop(0,'#1a1625');leather.addColorStop(.45,'#53485a');
+   leather.addColorStop(.75,'#32273a');leather.addColorStop(1,'#181324');
+   shape('M-52 -42L-8 -59Q-8 -40 12 -36Q38 -33 40 -10L33 23Q14 42 -14 28Q-37 21 -40 -5Z',leather,'#160f20',3);
+   shape('M-48 -32Q-28 -34 -7 -48',null,'#c1965f',4);
+   shape('M-41 -26L-22 -33L-16 -17L-31 -11Z','#29203b','#bc9460',2);
+   c.rotate(angle);
+   // Four curled fingers, tapering towards the little finger.
+   const skin=c.createLinearGradient(-28,0,27,0);
+   skin.addColorStop(0,'#ac6156');skin.addColorStop(.38,'#f4b293');
+   skin.addColorStop(.67,'#ffdab7');skin.addColorStop(1,'#c47c68');
+   for(let i=0;i<4;i++){
+    c.save();c.translate(0,-26+17*i);c.scale(1-.065*i,1-.045*i);
+    shape('M-32 -4Q-27 -13 -7 -11L23 -9Q37 -5 30 6L14 10L-15 9Q-32 11 -32 -4Z',leather,'#190f22',2);
+    shape('M-7 -9Q4 -12 17 -9L24 -6Q27 0 19 6L-5 8Q-13 4 -7 -9Z',skin,'#613941',1.8);
+    shape('M-5 -5Q3 -8 10 -6',null,'#ffe2c5',2);
+    c.restore();
+   }
+   shape('M-28 -28Q-16 -50 4 -44L23 -28Q28 -19 15 -14L-8 -26L-22 -17Z',leather,ink,3);
+   shape('M1 -38Q13 -36 24 -26Q26 -19 18 -16Q6 -17 -3 -26Z',skin,'#693c43',2);
+   c.restore();
+  }
   function glove(){
    shape('M-39 -33Q-4 -62 30 -38L43 -16L35 25Q22 45 -26 31L-40 16Z',dark,ink,4);
    shape('M-28 -15L17 -20M-25 1L23 -6M-22 16L18 9',null,'#736478',5);
@@ -160,11 +189,12 @@ const HeroRig=(()=>{
   function arm(near){
    const ax=near?392:615,ay=314,ex=near?360:652,ey=486;
    const hx=near?252:790,hy=762;
+   const blade=key==='kenshi'&&!near;
    const cast=['moon','star','crystal'].includes(w);
    const lift=w==='bow'?1.14:w==='fist'?1.08:cast?.62:.86;
    const counter=w==='bow'?-1.04:w==='twin'?-.88:w==='fist'?-.5:.23;
-   const shoulder=near?(.43*stride*(1-pulse)+counter*pulse):(-.38*stride*(1-pulse)-lift*pulse+.37*prep);
-   const elbow=still?0:near?(-.09-.41*m*(1-pulse)-(w==='bow'?.69:0)*pulse):(-.05-.46*m*(1-pulse)-.25*pulse);
+   const shoulder=blade?(-.22*stride*(1-pulse)-.76*pulse-.28*prep):near?(.43*stride*(1-pulse)+counter*pulse):(-.38*stride*(1-pulse)-lift*pulse+.37*prep);
+   const elbow=still?0:blade?(-.28*m-.42*pulse-.33*prep):near?(-.09-.41*m*(1-pulse)-(w==='bow'?.69:0)*pulse):(-.05-.46*m*(1-pulse)-.25*pulse);
    joint(ax,ay,shoulder,()=>{
     if(!still){
      if(near){
@@ -192,11 +222,16 @@ const HeroRig=(()=>{
        const skin=c.createLinearGradient(687,612,744,584);
        skin.addColorStop(0,'#d7907e');skin.addColorStop(.47,'#ffcfb3');skin.addColorStop(1,'#edb198');
        shape('M627 491Q624 457 659 459Q692 465 709 520L776 672L738 692Q691 612 649 549Q631 523 627 491Z',skin,'#8d5149',3);
-       c.save();c.beginPath();c.rect(703,663,140,133);c.clip();part('foreR');c.restore();
+       c.save();c.beginPath();c.rect(703,663,140,blade?52:133);c.clip();part('foreR');c.restore();
       }}
      if(near&&['plate','wing'].includes(wear)){
       shape('M283 661L338 521L379 521L303 681Z',wear==='plate'?'#ced7e7':base,gold,7);
       gem(328,598,23);
+     }
+     if(blade){
+      const target=1.96-.72*m*(1-pulse)-.25*stride*(1-pulse)-1.17*pulse-1.12*prep;
+      swordHand(Math.min(2.08,target-shoulder-elbow));
+      return;
      }
      c.save();c.translate(hx,hy);
      const target=w==='bow'?.06:cast?.15+.43*pulse:w==='lance'?.21+1.16*pulse:
@@ -248,7 +283,9 @@ const HeroRig=(()=>{
    if(still){
     // Keep the uncut silhouette at rest. Exclude fingertips hidden inside closed gloves.
     c.save();c.beginPath();c.rect(0,0,1024,1536);
-    c.rect(753,785,90,66);
+    if(key==='kenshi'){
+     c.moveTo(743,713);c.lineTo(830,689);c.lineTo(855,851);c.lineTo(764,851);c.closePath();
+    }else c.rect(753,785,90,66);
     if(w==='twin'||w==='fist'||w==='guard')c.rect(196,782,86,70);
     c.clip('evenodd');c.drawImage(im,0,0,1024,1536);c.restore();
     arm(false);
