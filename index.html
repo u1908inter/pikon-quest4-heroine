@@ -587,7 +587,7 @@ JUST とジャスト回避のあとは「ひらめき」やすい。技は U・I
 <div class="startArea"><button class="tap" type="button"><i></i><span>冒険を始める</span><i></i></button></div>
 <p class="tf">© u1908inter</p></div></div>
 <script src="assets/scene/world.js"></script>
-<script src="assets/heroine/rig.js?v=7"></script>
+<script src="assets/heroine/rig.js?v=8"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -1001,7 +1001,7 @@ zone.addEventListener('pointerdown',e=>{e.preventDefault();au();stick={id:e.poin
 zone.addEventListener('pointermove',e=>{if(stick&&e.pointerId===stick.id){stick.x=e.clientX;stick.y=e.clientY;stickUI()}});
 const up=e=>{if(stick&&e.pointerId===stick.id){stick=null;stickUI()}};zone.addEventListener('pointerup',up);zone.addEventListener('pointercancel',up);
 function inputVec(){let x=0,y=0;if(keys.ArrowLeft||keys.KeyA)x--;if(keys.ArrowRight||keys.KeyD)x++;if(keys.ArrowUp||keys.KeyW)y--;if(keys.ArrowDown||keys.KeyS)y++;
- if(stick){const dx=stick.x-stick.ox,dy=stick.y-stick.oy,l=Math.hypot(dx,dy);if(l>6){const m=Math.min(1,l/40);x=dx/l*m;y=dy/l*m}}const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}return scr2w(x,y)}
+ if(stick){const dx=stick.x-stick.ox,dy=stick.y-stick.oy,l=Math.hypot(dx,dy);if(l>4){const m=Math.min(1,(l-3)/37);x=dx/l*m;y=dy/l*m}}const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}return scr2w(x,y)}
 /* 床は遠近と丸みがついているので、画面で倒した向きに見えるよう、ゲーム内の向きへ直す */
 function scr2w(x,y){const m=Math.hypot(x,y);if(!m||typeof G==='undefined'||!G||!G.P||typeof pj!=='function'||!A)return[x,y];const P=G.P,h=2,p0=pj(P.x,P.y),px=pj(P.x+h,P.y),py=pj(P.x,P.y+h),a=(px[0]-p0[0])/h,c=(px[1]-p0[1])/h,b=(py[0]-p0[0])/h,d=(py[1]-p0[1])/h,det=a*d-b*c;if(!isFinite(det)||Math.abs(det)<1e-6)return[x,y];let wx=(d*x-b*y)/det,wy=(-c*x+a*y)/det;const wl=Math.hypot(wx,wy)||1;return[wx/wl*m,wy/wl*m]}
 addEventListener('keydown',e=>{au();keys[e.code]=true;if(!G||e.repeat)return;if(e.code==='KeyJ'||e.code==='Space'){atkPress();e.preventDefault()}if(e.code==='KeyK'||e.code==='ShiftLeft'||e.code==='ShiftRight')dodgePress();if(e.code==='KeyU')useTech(0);if(e.code==='KeyI')useTech(1)});
@@ -1032,7 +1032,12 @@ function spawn(type,x,y){const d=ET[type];if(x===undefined){const s=RI(0,3);x=s=
 function txt(x,y,s,c,z,d){G.TX.push({x,y,s,c,z:z||12,t:0,d:d||.8})}
 function part(x,y,n,c,sp,gl){for(let i=0;i<n;i++){const a=R(0,TAU),v=R(.3,1)*(sp||120);G.PT.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-30,t:0,d:R(.3,.7),c,s:R(1.5,3.5),gl})}}
 
-function atkPress(){const P=G.P;if(G.end||P.dash>0||P.jump)return;const e=G.t-P.sw,W=JW();if(e<W.min)return;let just=false;
+function atkPress(){
+ const P=G.P;
+ if(G.end||G.pause||G.hintP||G.cardShow||P.jump||G.fade)return;
+ const e=G.t-P.sw,W=JW(),wait=Math.max(P.dash||0,W.min-e);
+ if(wait>0){if(wait<=.085)P.nextAttack=G.t+.085;return}
+ P.nextAttack=0;let just=false;
  if(e<=W.end){if(e>=W.a&&e<=W.b){just=true;G.jfx=.1}P.step=(P.step+1)%3}else P.step=0;(job().atk==='melee'?swing:shoot)(P.step,just);if(bcOn('twin')){const st=P.step;G.B.push({x:0,y:0,t:.09,f:()=>{if(!G||G.end)return;const sw0=P.sw;(job().atk==='melee'?swing:shoot)(st,false);P.sw=sw0}})}}
 function nearest(x,y,max,skip){let b=null,bd=max;for(const e of G.E){if(e.dead||e===skip)continue;const d=Math.hypot(e.x-x,e.y-y);if(d<bd){bd=d;b=e}}return b}
 function swing(step,just){const P=G.P,[ix,iy]=inputVec(),M=job().mel||{r:[48,60],arc:[1.9,2.4],dm:[1,1.6],kn:1};let ctr=0;if(P.ctr&&G.t<P.ctr){ctr=1;just=true;P.ctr=0}if(ix||iy)P.face=Math.atan2(iy,ix);else{const n=nearest(P.x,P.y,150);if(n)P.face=Math.atan2(n.y-P.y,n.x-P.x)}
@@ -1059,7 +1064,10 @@ function blast(x,y){G.FX.push({k:'boom',x,y,t:0,d:.4,r:70});part(x,y,26,'#ff9a3c
 function strike(x,y,dmg,r){G.FX.push({k:'strike',x,y,t:0,d:.25});part(x,y,16,'#7fe0ff',200,1);SE.thunder();G.shake=Math.max(G.shake,3);
  for(const e of G.E){if(e.dead)continue;if(Math.hypot(e.x-x,e.y-y)<r+e.r)damage(e,dmg,{src:'thunder',kx:0,ky:0})}}
 
-function dodgePress(){const P=G.P;if(G.end)return;if(P.dcd>0||P.dash>0||P.jump)return;P.chg=0;P.chgF=0;let[ix,iy]=inputVec();if(!ix&&!iy){ix=Math.cos(P.face);iy=Math.sin(P.face)}const l=Math.hypot(ix,iy);P.dx=ix/l;P.dy=iy/l;P.dash=.18;P.inv=.32;redDodge();P.dcd=.5*(hasP('karuwaza')?.65:1);P.thrust=0;SE.dodge();
+function dodgePress(){const P=G.P;
+ if(G.end||G.pause||G.hintP||G.cardShow||G.fade||P.jump)return;
+ if(P.dcd>0||P.dash>0){if(Math.max(P.dcd,P.dash)<=.085)P.nextDodge=G.t+.085;return}
+ P.nextAttack=P.nextDodge=0;P.chg=0;P.chgF=0;let[ix,iy]=inputVec();if(!ix&&!iy){ix=Math.cos(P.face);iy=Math.sin(P.face)}const l=Math.hypot(ix,iy);P.dx=ix/l;P.dy=iy/l;P.mvx=P.mvy=0;P.dash=.18;P.inv=.32;redDodge();P.dcd=.5*(hasP('karuwaza')?.65:1);P.thrust=0;SE.dodge();
  let j=false;for(const t of G.tele){if(!t.dead&&t.dmg&&t.t>t.d-(hasP('mikiri')?.55:.35)&&inTele(t,P.x,P.y))j=true}
  for(const e of G.E)if(!e.dead&&e.st==='charge'&&Math.hypot(e.x-P.x,e.y-P.y)<(hasP('mikiri')?115:80))j=true;
  if(j){S.st.jd=(S.st.jd||0)+1;jdodgeHook();G.slow=.75;redJust();shieldCrack();SE.jdodge();txt(P.x,P.y-56,'ジャスト回避！','#7fe0ff',16,.9);G.flash=.18;G.flashC='#7fe0ff';P.inv=.7;G.jc++;justEvent()}
@@ -1099,9 +1107,12 @@ function update(dt){const P=G.P;G.t+=dt;if(G.fade){roomFade(dt);return}previewUp
  }
  // 主人公
  const[ix,iy]=inputVec();P.dcd-=dt;P.inv-=dt;P.cd[0]-=dt;P.cd[1]-=dt;
+ if(P.nextDodge&&P.nextDodge>=G.t-dt&&P.dcd<=0&&P.dash<=0)dodgePress();
+ else if(P.nextAttack&&P.nextAttack>=G.t-dt&&P.dash<=0&&G.t-P.sw>=JW().min)atkPress();
  if(P.dash>0){P.dash-=dt;const sp=P.thrust?820:540;P.x+=P.dx*sp*dt;P.y+=P.dy*sp*dt;if(Math.random()<.8)G.PT.push({x:P.x,y:P.y-12,vx:0,vy:0,t:0,d:.25,c:P.thrust?'#ffd34e':'#7fe0ff',s:4,gl:1,ghost:1});
   if(P.thrust){for(const e of G.E){if(e.dead||P.hitT.has(e))continue;if(Math.hypot(e.x-P.x,e.y-P.y)<26+e.r){P.hitT.add(e);if(P.steal)stealFrom(e);damage(e,ST.atk*3*P.thrust,{kx:P.dx*640,ky:P.dy*640,launch:true,src:'tech'});G.stop=Math.max(G.stop,.04);G.shake=Math.max(G.shake,4)}}if(P.dash<=0){P.thrust=0;P.steal=0}}}
- else if(!G.end||G.end.k==='clear'){const sp=118*(1+ST.spd/100)*(bcOn('time')?.5:1)*(G.t-P.sw<.18?.35:1)*(P.dang||P.jump?0:1)*(G.t<(P.spdT||0)?1+(P.spdB||0):1)*((P.chg||0)>.15?.45:1);const ea=1-Math.exp(-dt*24);P.mvx=(P.mvx||0)+(ix*sp-(P.mvx||0))*ea;P.mvy=(P.mvy||0)+(iy*sp-(P.mvy||0))*ea;P.x+=P.mvx*dt+P.kx*dt;P.y+=P.mvy*dt+P.ky*dt;P.wd=(P.wd||0)+Math.hypot(P.mvx,P.mvy)*dt/34;if(ix||iy){if(G.t-P.sw>.25)P.face=Math.atan2(iy,ix)}}
+ else if(!G.end||G.end.k==='clear'){const sp=118*(1+ST.spd/100)*(bcOn('time')?.5:1)*(G.t-P.sw<.18?.35:1)*(P.dang||P.jump?0:1)*(G.t<(P.spdT||0)?1+(P.spdB||0):1)*((P.chg||0)>.15?.45:1);const reversing=(P.mvx||0)*ix+(P.mvy||0)*iy<0;
+ const ea=1-Math.exp(-dt*(reversing?72:ix||iy?48:62));P.mvx=(P.mvx||0)+(ix*sp-(P.mvx||0))*ea;P.mvy=(P.mvy||0)+(iy*sp-(P.mvy||0))*ea;P.x+=P.mvx*dt+P.kx*dt;P.y+=P.mvy*dt+P.ky*dt;P.wd=(P.wd||0)+Math.hypot(P.mvx,P.mvy)*dt/34;if(ix||iy){if(G.t-P.sw>.25)P.face=Math.atan2(iy,ix)}}
  if(hasP('saisei')&&!G.end&&P.hp<P.max){P.rg=(P.rg||0)+P.max*.01*dt;if(P.rg>=1){const a=Math.floor(P.rg);P.rg-=a;P.hp=Math.min(P.max,P.hp+a)}}P.kx*=Math.pow(.001,dt);P.ky*=Math.pow(.001,dt);
  P.x=Math.min(A.x1-10,Math.max(A.x0+10,P.x));P.y=Math.min(A.y1-6,Math.max(A.y0+12,P.y));
  // 雷（回避の跡）
@@ -1184,7 +1195,7 @@ function draw(rdt){rt+=rdt;rdtH=rdt;g.setTransform(SC,0,0,SC,0,0);g.imageSmoothi
   const yy=y-(o.z+5+(o.z?0:Math.sin(rt*4+o.x)*1.5))*k;g.fillStyle=RC[o.it.rar];g.beginPath();g.moveTo(x,yy-5*k);g.lineTo(x+4*k,yy);g.lineTo(x,yy+5*k);g.lineTo(x-4*k,yy);g.closePath();g.fill();g.fillStyle='rgba(255,255,255,.8)';g.fillRect(x-1,yy-3*k,2,2)}
  // 影と体（奥から順に）
  const list=[...G.E.map(e=>({y:e.y,e})),{y:P.y,p:1},...G.AL.map(o=>({y:o.y,o})),...(paintedFloor&&G.crack?[{y:G.crack.sd==="B"?A.y0:G.crack.pos,crack:true}]:[]),...PIL.map(q=>({y:q.y+q.w/2,q})),...G.CH.map(c=>({y:c.y,c}))].sort((a,b)=>a.y-b.y);
- for(const it of list){if(it.crack){drawCrack();continue}if(it.p){drawClones();drawHero(P);continue}if(it.o){drawAlly(it.o);continue}if(it.c){drawChest(it.c);continue}if(it.q){drawProp(it.q);continue}const e=it.e,s=e.d.sc*(e.scm||1),[x,y,k]=pj(e.x,e.y);softSh(x,y,e.r*1.1*k,e.r*.45*k,.45);
+ for(const it of list){if(it.crack){drawCrack();continue}if(it.p){motionState(P);drawClones();drawHero(P);continue}if(it.o){drawAlly(it.o);continue}if(it.c){drawChest(it.c);continue}if(it.q){drawProp(it.q);continue}const e=it.e,s=e.d.sc*(e.scm||1),[x,y,k]=pj(e.x,e.y);softSh(x,y,e.r*1.1*k,e.r*.45*k,.45);
   const pp=e.pal||e.d.p,pal=e.hf>0?'W':e.dead?'D:'+pp:pp,an=Math.atan2(P.y-e.y,P.x-e.x),side=!!e.d.side,flip=!e.fly&&side&&P.x>e.x,yaw=e.fly?e.rot:side?Math.sin(an)*.6*(flip?-1:1):Math.cos(an)*.7;
   if(e.fly){e.trail.forEach((q,i)=>{const[tx,ty,tk]=pj(q[0],q[1]);g.globalAlpha=.12+i*.05;if(!PaintedWorld.monster(g,pp,tx,ty-6*tk,s,e.artFlip,Math.sin(q[2])*.5,tk,1,e.dead?'dead':'',rt))put(e.d.s,e.dead?'D:'+e.d.p:e.d.p,tx,ty-6*tk,s,false,Math.sin(q[2])*.5,q[2],tk)});g.globalAlpha=1}
   e.yv=e.fly?yaw:angTo(e.yv===undefined?yaw:e.yv,yaw,rdt*10);const wph=(e.wd||0)%1,bob=e.fly?-6:e.d.sq?0:-Math.abs(Math.sin(wph*TAU))*(e.d.boss?3:1.6),sq=e.d.sq&&!e.fly?1+.13*Math.sin((e.wd||0)*TAU+e.sp*9):1,lean=e.fly||e.dead?0:Math.max(-.12,Math.min(.12,e.vx*.0008));
@@ -1195,7 +1206,7 @@ function draw(rdt){rt+=rdt;rdtH=rdt;g.setTransform(SC,0,0,SC,0,0);g.imageSmoothi
   if(!e.dead&&e.aff&&e.aff.length&&!e.d.elite&&!e.d.boss){g.font='700 9px "M PLUS Rounded 1c",sans-serif';g.textAlign='center';g.fillStyle=AFF[e.aff[0]].c;g.fillText(AFF[e.aff[0]].n,x,y-Math.max(e.r*2.6,s*15+7)*k)}
   drawShield(e,x,y,k);}
  // 自キャラが隠れないよう、上からうっすら重ねて描き、頭上に目印を出す
- farHaze();drawEB();drawEnch();drawCharge();{g.save();g.globalAlpha=.42;drawHero(P);g.restore()}
+ farHaze();drawEB();drawEnch();drawCharge();{g.save();g.globalAlpha=.42;drawHero(P,true);g.restore()}
  // ひと続きの攻撃の輪
  const el=G.t-P.sw,W=JW(),mid=(W.a+W.b)/2;if(el>W.min&&el<W.end&&!G.end){const[x,y,k]=pj(P.x,P.y),r=Math.max(15,15+34*(mid-.02-el)/(mid-.02-W.min)),perfect=el>=W.a&&el<=W.b;g.save();g.globalCompositeOperation='lighter';g.strokeStyle=perfect?'rgba(255,211,78,.95)':'rgba(255,255,255,.45)';g.lineWidth=perfect?3:1.5;g.beginPath();g.ellipse(x,y-14*k,r*k,r*.8*k,0,0,TAU);g.stroke();if(perfect){g.fillStyle='rgba(255,211,78,.18)';g.fill()}g.restore()}
  // 効果
@@ -1218,7 +1229,27 @@ function draw(rdt){rt+=rdt;rdtH=rdt;g.setTransform(SC,0,0,SC,0,0);g.imageSmoothi
    if(p<.6){g.font='800 '+Math.round((f.big?15:11)*k)+'px "M PLUS Rounded 1c",sans-serif';g.textAlign='center';g.lineWidth=3;g.strokeText(f.big?'ドゴッ':'ドッ',x,cy-r-3);g.fillStyle='#fff';g.fillText(f.big?'ドゴッ':'ドッ',x,cy-r-3)}g.restore();continue}
   if(f.k==='whip')continue; // Drawn with the heroine so the cord stays attached.
   if(f.k==='crack'){const[x,y,k]=pj(f.x,f.y),cy=y-14*k,r=(6+16*p)*k;g.save();g.globalCompositeOperation='source-over';g.globalAlpha=1-p;g.strokeStyle=f.just?'#ffd34e':'#ffffff';g.lineWidth=2;g.beginPath();for(let i=0;i<8;i++){const a=i/8*TAU+.3,r0=i%2?r*.45:r*.2;g.moveTo(x+Math.cos(a)*r0,cy+Math.sin(a)*r0*.7);g.lineTo(x+Math.cos(a)*r,cy+Math.sin(a)*r*.7)}g.stroke();g.fillStyle='#fff';g.beginPath();g.arc(x,cy,3*(1-p)*k+1,0,TAU);g.fill();if(p<.5){g.font='800 '+Math.round(11*k)+'px "M PLUS Rounded 1c",sans-serif';g.textAlign='center';g.lineWidth=3;g.strokeStyle='#15131a';g.strokeText('パシッ',x,cy-r-4);g.fillStyle=f.just?'#ffd34e':'#fff';g.fillText('パシッ',x,cy-r-4)}g.restore();continue}
-  if(f.k==='slash'){const[x,y,k,vy]=pj(f.x,f.y+16),c=f.just?'255,211,78':'255,255,255';g.save();g.translate(x,y-16*k);g.scale(k,vy);g.rotate(f.a);g.fillStyle=`rgba(${c},${.75*(1-p)})`;g.beginPath();const a0=-f.arc/2+(f.step===1?f.arc*.1:0),a1=f.arc/2;g.arc(0,0,f.r,a0,a1);g.arc(0,0,f.r*(.55+.25*p),a1,a0,true);g.closePath();g.fill();if(f.just){g.strokeStyle=`rgba(255,240,180,${1-p})`;g.lineWidth=2;g.beginPath();g.arc(0,0,f.r+4,a0,a1);g.stroke()}g.restore()}
+  if(f.k==='slash'){
+   const [x,y,k,vy]=pj(f.x,f.y),dir=(f.dir||1)*(Math.cos(f.a)<0?-1:1);
+   const tip=1-Math.pow(Math.max(0,1-p*1.45),2)*.85,tail=p*p;
+   const end=(tip-.5)*f.arc,len=(tip-tail)*f.arc,r=f.r;
+   g.save();g.translate(x,y-27*k);g.scale(k,vy);g.rotate(f.a);g.scale(1,dir);
+   function streak(radius,width,color,alpha){
+    g.fillStyle=color;g.globalAlpha=alpha*(1-p*p);
+    g.beginPath();g.arc(0,0,radius,end-len,end);
+    for(let i=0;i<=14;i++){
+     const t=i/14,a=end-len*t,d=radius-width*(1-t)*Math.min(1,t*9);
+     g.lineTo(d*Math.cos(a),d*Math.sin(a));
+    }
+    g.closePath();g.fill();
+   }
+   if(fxOn()){
+    streak(r,f.step===2?22:15,f.just?'#ffa425':'#369aff',.52);
+    streak(r+4,2,f.just?'#ffdb75':'#a1eaff',.65);
+   }
+   streak(r,5,f.just?'#ffe48a':'#e6fcff',.96);
+   g.restore();
+  }
   else if(f.k==='spin'){const[x,y0,k,vy]=pj(f.x,f.y+12),y=y0-12*k,rr=f.r*(.4+.6*p);g.strokeStyle=`rgba(255,240,170,${1-p})`;g.lineWidth=(10*(1-p)+2)*k;g.beginPath();g.ellipse(x,y,rr*k,rr*vy,0,0,TAU);g.stroke();for(let i=0;i<3+f.lv;i++){const a=p*TAU*1.5+i*TAU/(3+f.lv);g.fillStyle=`rgba(255,255,255,${1-p})`;g.fillRect(x+Math.cos(a)*f.r*.8*k-2,y+Math.sin(a)*f.r*.8*vy-2,4,4)}}
   else if(f.k==='streak'){const[x,y,k,vy]=pj(f.x,f.y+14);g.save();g.translate(x,y-14*k);g.scale(k,vy);g.rotate(f.a);g.fillStyle=`rgba(255,211,78,${.6*(1-p)})`;g.fillRect(-10,-6-f.lv,190*Math.min(1,p*3),12+f.lv*2);g.restore()}
   else if(f.k==='boom'){const[x,y,k]=pj(f.x,f.y),rr=f.r*(.3+.7*Math.sqrt(p))*k;const gr=g.createRadialGradient(x,y,0,x,y,rr);gr.addColorStop(0,`rgba(255,240,180,${1-p})`);gr.addColorStop(.5,`rgba(255,140,40,${.8*(1-p)})`);gr.addColorStop(1,'rgba(255,60,0,0)');g.fillStyle=gr;g.beginPath();g.arc(x,y,rr,0,TAU);g.fill()}
@@ -1264,27 +1295,116 @@ function dust(dt){const ty=TH.pt,n=Math.round((PTN[ty]||20)*(S&&S.fxLo?1:1.7));g
   else if(ty==='ember'){g.fillStyle=`rgba(255,${120+Math.round(80*Math.sin(d.p*5))},40,${.7*(1-d.h/100)+.2})`;g.fillRect(x,yy,z,z)}}
  g.restore()}
 let rdtH=0;
-function drawHero(P){
+// One pose per simulation frame, shared by depth, visibility and clone passes.
+const motionStates=new WeakMap();
+function motionState(P){
+ let a=motionStates.get(P);
+ if(!a){
+  a={frame:-1,clock:G.t,x:P.x,y:P.y,speed:0,phase:0,dir:1,brake:0,dash:0,turn:0,
+   swing:-1,age:1,echo:[],pool:[],dust:[],lastTrail:-1};
+  motionStates.set(P,a);
+ }
+ if(a.frame===rt)return a;
+ a.frame=rt;
+ const dt=Math.max(0,Math.min(.05,G.t-a.clock));
+ a.clock=G.t;
+ const dx=P.x-a.x,dy=P.y-a.y,dist=Math.hypot(dx,dy);
+ a.x=P.x;a.y=P.y;
+ const dash=P.dash>0,warp=dist>34||P.jump||G.fade;
+ const [ix,iy]=inputVec(),strength=Math.hypot(ix,iy);
+ if(warp){a.echo.length=0;a.dust.length=0}
+ if(a.swing!==P.sw){a.swing=P.sw;a.age=G.t-P.sw<.32?0:1}
+ if(!G.pause&&!G.hintP&&!G.cardShow){
+  // Move into contact during hit-stop, then hold the contact pose.
+  a.age+=G.stop>0?Math.min(rdtH,Math.max(0,.082-a.age)):dt;
+ }
+ const span=job().atk!=='melee'?.34:P.step===2?.33:P.step===1?.24:.26;
+ const t=Math.min(1,a.age/span);
+ const face=dash?P.dx:t<.64?Math.cos(P.face):strength>.08?ix:Math.cos(P.face);
+ const dir=Math.abs(face)>.13?Math.sign(face):a.dir;
+ const reverse=dir!==a.dir;
+ a.dir=dir;
+ a.turn=reverse&&a.speed>.23?1:a.turn*Math.exp(-dt*19);
+ const old=a.speed;
+ const speed=warp||dash?0:dt?Math.min(1.22,dist/dt/118):old;
+ a.speed+=(speed-old)*(1-Math.exp(-dt*(speed>old?36:23)));
+ if(a.speed<.01)a.speed=0;
+ a.brake=Math.max(a.brake*Math.exp(-dt*17),!strength&&!dash?Math.max(0,old-speed):0);
+ const last=a.phase;
+ if(!warp&&!dash)a.phase+=dist*TAU/55;
+ if(a.speed===0&&!dash)a.phase=0;
+ a.dash+=(+dash-a.dash)*(1-Math.exp(-dt*(dash?72:25)));
+ if(dash&&a.dash<.24)a.dash=.24;
+ if(a.dash<.01)a.dash=0;
+ const landed=a.wasDash&&!dash;
+ a.wasDash=dash;
+ if(landed)a.brake=.92;
+ if(fxOn()&&dt&&!warp&&(landed||reverse&&old>.45||speed>.48&&Math.floor(last/Math.PI)!==Math.floor(a.phase/Math.PI))){
+  a.dust.push({x:P.x,y:P.y,t:G.t,dir:reverse?-dir:dir,strong:landed||reverse});
+ }
+ a.dust=a.dust.filter(d=>G.t-d.t<.21);
+ a.echo=a.echo.filter(d=>G.t-d.t<.13);
+ a.pose={dash:a.dash,brake:a.brake,turn:a.turn,step:P.step||0,
+  aim:Math.sin(P.face),charge:Math.min(1,(P.chg||0)*1.6),jump:P.jump?Math.sin(Math.PI*P.jump.t/P.jump.d):0};
+ a.attack=dash?1:t;
+ return a;
+}
+function motionFX(a,k){
+ if(!fxOn())return;
+ g.save();
+ for(const d of a.dust){
+  const age=(G.t-d.t)/.21,[sx,sy,z]=pj(d.x,d.y);
+  for(let i=0;i<(d.strong?6:3);i++){
+   g.fillStyle=i%2?'#fff3c6':'#e2ecff';
+   g.globalAlpha=(1-age)*.52;
+   g.beginPath();g.ellipse(sx-d.dir*(i+2)*3*age*z,sy-(2+i%3*4)*Math.sin(age*Math.PI)*z,(2+i%2)*z*(1-age),1.6*z*(1-age),0,0,TAU);g.fill();
+  }
+ }
+ g.globalCompositeOperation='lighter';
+ for(const d of a.echo){
+  const [sx,sy,z]=pj(d.x,d.y);
+  g.globalAlpha=.37*(1-(G.t-d.t)/.13);
+  g.drawImage(d.img,sx-116*z,sy-116*z,232*z,148*z);
+ }
+ g.restore();
+}
+function drawHero(P,overlay=false){
  if(P.hideT>G.t)return;
- const [x,y,k]=pj(P.x,P.y),mv=inputVec(),moving=!!(mv[0]||mv[1]);
- softSh(x,y,19*k,6*k,.58);
+ const [x,y,k]=pj(P.x,P.y),normal=g.globalAlpha===1&&!overlay;
+ if(!overlay&&!P.jz)softSh(x,y,19*k,6*k,.58);
  const tgt=P.face-Math.PI/2;
- P.yv=P.yv===undefined?tgt:angTo(P.yv,tgt,rdtH*16);
+ if(!overlay)P.yv=P.yv===undefined?tgt:angTo(P.yv,tgt,rdtH*16);
  if(P.dragT>G.t||!HeroRig.art.naturalWidth){
-  const dragon=P.dragT>G.t,spin=P.dash>0&&!P.thrust;
+  const dragon=P.dragT>G.t,spin=P.dash>0&&!P.thrust,mv=inputVec(),moving=!!(mv[0]||mv[1]);
   put(dragon?'demon':heroK(),dragon?'dragonR':heroPal(),x,y,dragon?4.2:3,false,moving&&!spin?mv[0]*.1:0,spin?G.t*40:P.yv,k,moving&&!spin?phOf(P.wd||0):0,1);
   return;
  }
- const dt=Math.max(0,Math.min(.05,rt-(P.spriteClock??rt)));
- P.spriteClock=rt;
- P.artMove=(P.artMove||0)+((moving||P.dash>0?1:0)-(P.artMove||0))*(1-Math.exp(-dt*18));
- P.runCycle=((P.runCycle||0)+dt*14*P.artMove)%TAU;
- if(Math.abs(Math.cos(P.face))>.12)P.artDir=Math.sign(Math.cos(P.face));
- const elapsed=G.t-P.sw;
+ const a=motionState(P);
+ if(normal)motionFX(a,k);
+ if(a.rendered!==rt){
+  a.rendered=rt;
+  const canvas=a.canvas||(a.canvas=document.createElement('canvas'));
+  const scale=S.fxLo?1.5:2;
+  if(canvas.width!==232*scale){canvas.width=232*scale;canvas.height=148*scale}
+  const c=canvas.getContext('2d');
+  c.setTransform(scale,0,0,scale,0,0);c.clearRect(0,0,232,148);
+  let ribbon=S.job==='mamono'?whipRibbon(P):null;
+  if(ribbon)ribbon={...ribbon,points:ribbon.points.map(([u,v])=>[116+(u-x)/k,116+(v-y)/k])};
+  HeroRig.draw(c,S.job,116,116,88,G.t,Math.min(1,a.speed),a.phase,a.attack,a.dir,ribbon,a.pose);
+ }
+ if(normal&&fxOn()&&P.dash>0&&G.t-a.lastTrail>=.031){
+  a.lastTrail=G.t;
+  const i=(a.cursor||0)%5;a.cursor=i+1;
+  const img=a.pool[i]||(a.pool[i]=document.createElement('canvas'));
+  if(img.width!==232){img.width=232;img.height=148}
+  const c=img.getContext('2d');c.clearRect(0,0,232,148);c.drawImage(a.canvas,0,0,232,148);
+  c.globalCompositeOperation='source-atop';c.fillStyle='rgba(59,191,255,.58)';c.fillRect(0,0,232,148);c.globalCompositeOperation='source-over';
+  a.echo.push({x:P.x,y:P.y,t:G.t,img});
+ }
  g.save();
  if(P.inv>0&&!P.dash)g.globalAlpha*=.72+.28*Math.sin(rt*12)**2;
  g.imageSmoothingEnabled=true;
- HeroRig.draw(g,S.job,x,y,88*k,rt,P.artMove,P.runCycle,elapsed>=0&&elapsed<.32?elapsed/.32:1,P.artDir||1,S.job==='mamono'?whipRibbon(P):null);
+ g.drawImage(a.canvas,x-116*k,y-116*k,232*k,148*k);
  g.restore();
 }
 /* HUD：紙とインクの札に、ジョブの色 */
@@ -1963,7 +2083,7 @@ function drawSummon(f,p){const a=p<.2?p/.2:p>.75?(1-p)/.25:1,x=LW/2,y=A.y0+30+Ma
 function dragoonJump(mult,high){const P=G.P;if(P.jump)return;const n=nearest(P.x,P.y,high?320:240),tx=n?n.x:P.x+Math.cos(P.face)*90,ty=n?n.y:P.y+Math.sin(P.face)*90,d=high?1.1:.75;P.jump={t:0,d,sx:P.x,sy:P.y,tx:Math.min(A.x1-12,Math.max(A.x0+12,tx)),ty:Math.min(A.y1-8,Math.max(A.y0+12,ty)),m:mult*(high?2:1),high};P.inv=d+.15;tone('triangle',300,.3,.06,900);part(P.x,P.y,12,'#a5d8ff',150,1)}
 function updJump(dt){const P=G.P,J=P.jump;if(!J)return;J.t+=dt;const q=Math.min(1,J.t/J.d);P.x=J.sx+(J.tx-J.sx)*q;P.y=J.sy+(J.ty-J.sy)*q;P.jz=Math.sin(q*Math.PI)*(J.high?170:120);
  if(q>=1){P.jump=null;P.jz=0;const r=(J.high?80:60)*(sb('ryuki')>=2?1.4:1)*(1+ST.area/100),m=J.m*(hasP('tobi')?1.5:1)*(sb('ryuki')>=6?5:1);shock(P.x,P.y,r,ST.atk*2.4*m,520,true);G.shake=Math.max(G.shake,J.high?14:9);G.stop=Math.max(G.stop,.08);noise(.3,.25,600);part(P.x,P.y,24,'#a5d8ff',240,1);G.FX.push({k:'impact',x:P.x,y:P.y,t:0,d:.25,big:true});if(sb('ryuki')>=4){P.atkB=.5;P.atkT=G.t+3}}}
-const drawHero0=drawHero;drawHero=function(P){if(!P.jz)return drawHero0(P);const[x,y,k]=pj(P.x,P.y);g.fillStyle='rgba(0,0,0,.35)';g.beginPath();g.ellipse(x,y,(11-P.jz/30)*k,(4-P.jz/80)*k,0,0,TAU);g.fill();g.save();g.translate(0,-P.jz*k);const iv=P.inv;P.inv=0;drawHero0(P);P.inv=iv;g.restore()};
+const drawHero0=drawHero;drawHero=function(P,overlay){if(!P.jz)return drawHero0(P,overlay);const[x,y,k]=pj(P.x,P.y);g.fillStyle='rgba(0,0,0,.35)';g.beginPath();g.ellipse(x,y,(11-P.jz/30)*k,(4-P.jz/80)*k,0,0,TAU);g.fill();g.save();g.translate(0,-P.jz*k);const iv=P.inv;P.inv=0;drawHero0(P,overlay);P.inv=iv;g.restore()};
 function techJob4(k,lv,mult){const P=G.P,fa=P.face,cx=Math.cos(fa),cy=Math.sin(fa),A2=ST.atk*mult,pm=sb('seiki')>=6?5:1;
  if(SUMV[k])return summonCast(k,lv,mult);
  switch(k){
@@ -2380,7 +2500,7 @@ function campTA(){const o=$('#taBox');if(!o)return;const ks=[...new Set([...Obje
 function placePause(){const b=$('#pauseB');if(!b)return;const k=cv.getBoundingClientRect().width/LW;Object.assign(b.style,{left:Math.round(192*k)+'px',top:Math.round(38*k)+'px',width:Math.round(30*k)+'px',height:Math.round(18*k)+'px'})}
 let pzShown=false;function pauseBtn(){if((!G||G.end)&&!$('#hintOv').hidden){$('#hintOv').hidden=true}const on=!!(G&&!G.end&&G.sp!=='preview'&&!G.fade);if(on!==pzShown){pzShown=on;$('#pauseB').hidden=!on;if(!on){$('#pauseOv').hidden=true}}}
 let pzArm=0;
-function setPause(v){if(!G||G.end||G.sp==='preview')return;G.pause=v;if(v){const j=jst();$('#pzLv').innerHTML=`${job().n} <b>Lv${j.lv}</b>　${nextTxt(j)}`}$('#pauseOv').hidden=!v;pzArm=0;$('#pzQuit').classList.remove('warn');$('#pzQuit').textContent='あきらめて拠点にもどる';if(BGM.el)BGM.el.volume=bgmVol()*(v?.33:1);if(v)volDraw();if(v){for(const k in keys)delete keys[k];stick=null}}
+function setPause(v){if(!G||G.end||G.sp==='preview')return;G.pause=v;if(v){G.P.nextAttack=G.P.nextDodge=0;const j=jst();$('#pzLv').innerHTML=`${job().n} <b>Lv${j.lv}</b>　${nextTxt(j)}`}$('#pauseOv').hidden=!v;pzArm=0;$('#pzQuit').classList.remove('warn');$('#pzQuit').textContent='あきらめて拠点にもどる';if(BGM.el)BGM.el.volume=bgmVol()*(v?.33:1);if(v)volDraw();if(v){for(const k in keys)delete keys[k];stick=null}}
 $('#pauseB').addEventListener('click',e=>{e.stopPropagation();au();SE.pick();setPause(true)});
 $('#pzGo').addEventListener('click',e=>{e.stopPropagation();SE.pick();setPause(false)});
 $('#pzQuit').addEventListener('click',e=>{e.stopPropagation();if(!pzArm){pzArm=1;e.currentTarget.classList.add('warn');e.currentTarget.textContent='もう一度押すと拠点にもどる';return}setPause(false);if(G&&!G.end){G.P.hp=0;G.end={k:'lose',t:0}}});
@@ -2408,7 +2528,7 @@ function bgmBoss(){if(!G||G.end||G.sp==='preview')return;if(G.bgmChk>0)return;G.
 
 /* バトル中のヒント：出ている間はゲームを止める */
 let hintAt=0;
-function showHintOv(s){if(!G||G.end)return;G.hintP=1;hintAt=performance.now();$('#hintTx').textContent=s;$('#hintOv').hidden=false;for(const k in keys)delete keys[k];stick=null;SE.pick()}
+function showHintOv(s){if(!G||G.end)return;G.hintP=1;G.P.nextAttack=G.P.nextDodge=0;hintAt=performance.now();$('#hintTx').textContent=s;$('#hintOv').hidden=false;for(const k in keys)delete keys[k];stick=null;SE.pick()}
 function closeHint(){if(performance.now()-hintAt<900)return;$('#hintOv').hidden=true;if(G)G.hintP=0;SE.pick()}
 $('#hintOk').addEventListener('click',e=>{e.stopPropagation();closeHint()});
 $('#hintOv').addEventListener('click',e=>{e.stopPropagation()});

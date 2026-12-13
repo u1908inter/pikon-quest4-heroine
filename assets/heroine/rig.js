@@ -49,6 +49,14 @@ const HeroRig=(()=>{
  };
  const paths=Object.fromEntries(Object.entries(masks).map(([k,v])=>[k,new Path2D(v)]));
  const sheets=new Map();
+ const small=new WeakMap();
+ function battleTexture(im){
+  if(!small.has(im)){
+   const tile=document.createElement('canvas');tile.width=192;tile.height=288;
+   const ctx=tile.getContext('2d');ctx.imageSmoothingQuality='high';ctx.drawImage(im,0,0,192,288);small.set(im,tile);
+  }
+  return small.get(im);
+ }
  function texture(key){
   if(sheets.has(key))return sheets.get(key);
   if(key==='kenshi')return art;
@@ -65,17 +73,24 @@ const HeroRig=(()=>{
   if(sheets.size>=3)sheets.delete(sheets.keys().next().value);
   sheets.set(key,c);return c;
  }
- function draw(c,key,x,y,h,time=0,m=0,phase=0,progress=1,dir=1,ribbon=null){
+ function draw(c,key,x,y,h,time=0,m=0,phase=0,progress=1,dir=1,ribbon=null,pose=null){
   const view=ribbon?c.getTransform():null;
   if(!art.naturalWidth)return;
   if(!Object.hasOwn(styles,key))key='kenshi';
-  const [base,light,w,wear]=styles[key],im=texture(key);
+  const [base,light,w,wear]=styles[key],im=pose?battleTexture(texture(key)):texture(key);
   const gold='#efc579',ink='#251e38',white='#faf7ed',dark='#302840';
   const sin=Math.sin,cos=Math.cos,pi=Math.PI;
-  const pulse=sin(pi*Math.min(1,Math.max(0,progress)))**2;
+  const {dash=0,turn=0,brake=0,aim=0,step=0,charge=0,jump=0}=pose||{};
+  const heavy=step===2,backhand=step===1;
+  const ease=t=>t*t*(3-2*t);
+  const peak=heavy?.28:.32;
+  const pulse=pose?(progress<peak?ease(progress/peak):1-ease((progress-peak)/(1-peak))):sin(pi*progress)**2;
+  const arc=progress<1?sin(pi*progress)*sin(2*pi*progress):0;
+  const drive=Math.max(dash,jump*.7);
+  const wind=sin(phase-.65)*m;
   const prep=sin(2*pi*progress)*(1-progress);
   const stride=sin(phase)*m,breath=sin(time*2.5)*(1-m);
-  c.save();c.imageSmoothingEnabled=true;c.imageSmoothingQuality="medium";c.translate(x,y);c.scale(dir*h/1530,h/1530);c.translate(-512,-1530);
+  c.save();c.imageSmoothingEnabled=true;c.imageSmoothingQuality=pose?"low":"medium";c.translate(x,y);c.scale(dir*h/1530,h/1530);c.translate(-512,-1530);
   c.lineJoin='round';c.lineCap='round';
   function shape(d,f,s=ink,l=6){
    const p=new Path2D(d);
@@ -302,7 +317,7 @@ const HeroRig=(()=>{
    shape('M-28 -15L17 -20M-25 1L23 -6M-22 16L18 9',null,'#736478',5);
    shape('M-32 -23L-5 -45L20 -25L-6 -13Z',base,gold,3);
   }
-  const still=m<.001&&progress===1;
+  const still=m<.001&&progress===1&&drive<.01&&brake<.03&&turn<.03&&charge<.03;
   function arm(near){
    const ax=near?392:615,ay=314,ex=near?360:652,ey=486;
    const hx=near?252:790,hy=762;
@@ -310,8 +325,10 @@ const HeroRig=(()=>{
    const cast=['moon','star','crystal'].includes(w);
    const lift=w==='bow'?1.14:w==='fist'?1.08:cast?.62:.86;
    const counter=w==='bow'?-1.04:w==='twin'?-.88:w==='fist'?-.5:.23;
-   const shoulder=closed?(-.22*stride*(1-pulse)-.76*pulse-.28*prep):near?(.43*stride*(1-pulse)+counter*pulse):(-.38*stride*(1-pulse)-lift*pulse+.37*prep);
-   const elbow=still?0:closed?(-.28*m-.42*pulse-.33*prep):near?(-.09-.41*m*(1-pulse)-(w==='bow'?.69:0)*pulse):(-.05-.46*m*(1-pulse)-.25*pulse);
+   const reach=aim*pulse*.55;
+   const action=near?(.44*drive+.36*charge+.21*turn):(-.22*charge+.32*drive+reach+(backhand?-.18:0)*pulse);
+   const shoulder=action+(closed?(-.22*stride*(1-pulse)-.76*pulse-.28*prep):near?(.43*stride*(1-pulse)+counter*pulse):(-.38*stride*(1-pulse)-lift*pulse+.37*prep));
+   const elbow=still?0:-.39*drive-.18*charge+(closed?(-.28*m-.42*pulse-.33*prep):near?(-.09-.41*m*(1-pulse)-(w==='bow'?.69:0)*pulse):(-.05-.46*m*(1-pulse)-.25*pulse));
    joint(ax,ay,shoulder,()=>{
     if(!still){
      if(near){
@@ -346,15 +363,15 @@ const HeroRig=(()=>{
       gem(328,598,23);
      }
      if(closed){
-      const target=1.96-.72*m*(1-pulse)-.25*stride*(1-pulse)-1.17*pulse-1.12*prep;
-      const tilt=.31+.10*stride+.75*pulse-.4*prep;
+      const target=1.96-.72*m*(1-pulse)-.25*stride*(1-pulse)-1.02*pulse-1.1*prep+(backhand?1.07:-.87)*arc+.65*aim*pulse-.77*charge+.45*drive;
+      const tilt=.31+.10*stride+.75*pulse-.4*prep+reach;
       closedHand(w==='whip'?tilt-shoulder-elbow:Math.min(2.08,target-shoulder-elbow),shoulder+elbow);
       return;
      }
      c.save();c.translate(hx,hy);
      const target=w==='bow'?.06:cast?.15+.43*pulse:w==='lance'?.21+1.16*pulse:
        w==='fist'?0:near?-.43+1.53*pulse:.32+1.28*pulse-.84*prep;
-     c.rotate(target-shoulder-elbow+.08*stride);
+     c.rotate(target-shoulder-elbow+.08*stride+(near?0:reach+(cast||w==='bow'?.12:backhand?.78:-.65)*arc-.31*charge));
      gear(near);c.restore();
      if((!near&&w!=='fist')||(near&&w==='twin')){
       c.save();c.translate(hx,hy);
@@ -365,29 +382,35 @@ const HeroRig=(()=>{
   }
   // A stance phase and a flexed recovery phase half a cycle apart.
   const legs=[-1,1].map(side=>{
-   const left=side<0,t=phase+(left?pi:0),lift=Math.max(0,cos(t))*m;
+   const left=side<0,t=phase+(left?pi:0);
    const hip=left?435:580,knee=left?360:577,foot=left?279:615;
-   const a=.39*m*sin(t)-.59*lift+side*.073*pulse;
-   const b=1.32*lift+.04*m;
+   // A planted foot travels backwards. The returning knee leads the ankle.
+   const lift=Math.max(0,-cos(t))*m;
+   const bend=(brake*.55+turn*.38+charge*.45+pulse*(heavy?.56:.32));
+   const swing=.305*m*sin(t)-.72*lift+.10*m*(left?-1:1);
+   const plant=.5*bend+side*(pulse*.17+brake*.13);
+   const a=(swing-plant)*(1-drive)+(left?.22:-.95)*drive;
+   const b=(1.23*lift+.11*m+bend)*(1-drive)+(left?.81:1.04)*drive;
    const bottom=721+(knee-hip)*sin(a)+282*cos(a)+(foot-knee)*sin(a+b)+(left?526:511)*cos(a+b);
    return {left,hip,knee,a,b,bottom};
   });
   const rise=1529-Math.max(...legs.map(l=>l.bottom));
-  c.translate(0,rise);
-  const lean=.17*m+.13*pulse-.05*prep+.008*breath;
+  const flight=3.5+3.5*cos(2*phase);
+  c.translate(0,rise-flight*m-18*jump);
+  const lean=.19*m+(heavy?.28:.17)*pulse-.09*prep+.013*breath+.43*dash-.15*brake+.13*turn-.11*charge;
   joint(506,693,lean,()=>{
-   if(!still)joint(490,162,.16*m+.04*stride+.014*breath,()=>{
+   if(!still)joint(490,162,.22*m+.07*wind+.014*breath+.22*drive+.09*turn+.07*pulse,()=>{
     shape('M405 93Q353 302 261 473Q206 577 267 616Q227 563 290 476Q239 576 295 641L288 593Q308 646 357 660L331 615Q392 672 454 651L435 610L616 575L640 609L574 107Z','#1e1b2b');
     shape('M396 172Q349 383 273 504Q240 568 278 622M374 276Q262 595 348 651M390 304Q302 584 389 645M436 301Q344 575 420 638',null,'#47424e',4);
     shape('M406 181Q335 443 276 590M426 178Q384 493 327 625M523 182L568 555',null,'#393443',9);
    });
    if(['robe','veil','coat','plate','cape'].includes(wear)){
     const tail=wear==='robe'?1360:wear==='veil'?1240:1030;
-    shape('M387 254Q348 685 '+(178-195*m)+' '+tail+'L488 902L715 '+(tail-70)+'L591 290Z',base,gold,9);
+    shape('M387 254Q348 685 '+(178-205*m-160*drive+48*wind)+' '+tail+'L488 902L715 '+(tail-70)+'L591 290Z',base,gold,9);
    }
    if(!still)arm(false);
   });
-  if(!still)joint(661,614,.16*m+.07*stride,()=>part('train'));
+  if(!still)joint(661,614,.24*m+.1*wind+.27*drive+.11*turn,()=>part('train'));
   if(!still)for(const {left,hip,knee,a,b} of legs.slice().reverse()){
    joint(hip,721,a,()=>{
     part(left?'thighL':'thighR');
