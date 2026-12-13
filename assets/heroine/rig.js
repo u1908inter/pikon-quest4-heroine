@@ -52,8 +52,8 @@ const HeroRig=(()=>{
  const small=new WeakMap();
  function battleTexture(im){
   if(!small.has(im)){
-   const tile=document.createElement('canvas');tile.width=192;tile.height=288;
-   const ctx=tile.getContext('2d');ctx.imageSmoothingQuality='high';ctx.drawImage(im,0,0,192,288);small.set(im,tile);
+   const tile=document.createElement('canvas');tile.width=256;tile.height=384;
+   const ctx=tile.getContext('2d');ctx.imageSmoothingQuality='high';ctx.drawImage(im,0,0,tile.width,tile.height);small.set(im,tile);
   }
   return small.get(im);
  }
@@ -73,8 +73,36 @@ const HeroRig=(()=>{
   if(sheets.size>=3)sheets.delete(sheets.keys().next().value);
   sheets.set(key,c);return c;
  }
+ // Animation keys: progress, weight, pelvis x/y, chest, upper arm,
+ // forearm, prop rotation, free arm. Preserve extrema between keys.
+ const swings=[
+  [[0,0,0,0,0,0,0,1.63,0],[.14,1,-60,43,-.13,-.61,-1.08,-.46,-.56],
+   [.21,1,22,54,.03,-1.19,-.68,.08,-.14],[.29,1,111,97,.24,-1.26,-.21,1.53,.62],
+   [.44,1,147,139,.36,-.64,-.14,2.55,.88],[.59,1,136,126,.31,-.49,-.27,2.38,.72],
+   [.8,.54,72,63,.13,-.37,-.53,1.89,.23],[1,0,0,0,0,0,0,1.63,0]],
+  [[0,0,0,0,0,0,0,1.63,0],[.13,1,-31,116,.09,-.21,-.53,2.64,.24],
+   [.21,1,23,114,.16,-.48,-.59,2.49,.44],[.29,1,101,78,.14,-1.03,-.28,1.57,.72],
+   [.46,1,92,45,-.08,-1.48,-.46,-.14,.35],[.61,1,65,43,-.1,-1.32,-.68,-.28,.12],
+   [.8,.62,16,36,-.08,-.76,-.82,.44,-.23],[1,0,0,0,0,0,0,1.63,0]],
+  [[0,0,0,0,0,0,0,1.63,0],[.12,1,-86,63,-.19,-1.24,-1.18,-1.13,-.64],
+   [.19,1,-41,49,-.13,-1.69,-.84,-.87,-.59],[.235,1,53,61,.08,-1.64,-.43,-.21,-.12],
+   [.29,1,156,127,.34,-1.4,-.18,1.52,.8],[.41,1,189,201,.53,-.79,-.14,2.58,1.02],
+   [.54,1,177,180,.47,-.66,-.24,2.43,.91],[.69,1,154,157,.39,-.51,-.45,2.32,.73],
+   [.86,.52,73,79,.17,-.41,-.62,1.98,.23],[1,0,0,0,0,0,0,1.63,0]]
+ ];
+ function sampleSwing(keys,t){
+  let i=0;while(i<keys.length-2&&keys[i+1][0]<t)i++;
+  const a=keys[i],b=keys[i+1],dt=b[0]-a[0],u=(t-a[0])/dt;
+  function tangent(j,k){
+   if(!j||j===keys.length-1)return 0;
+   const p=keys[j-1],q=keys[j],r=keys[j+1];
+   const l=(q[k]-p[k])/(q[0]-p[0]),h=(r[k]-q[k])/(r[0]-q[0]);
+   return l*h>0?2*l*h/(l+h):0;
+  }
+  return a.map((v,k)=>v+(b[k]-v)*u*u*(3-2*u)+dt*u*(1-u)*((1-u)*tangent(i,k)-u*tangent(i+1,k)));
+ }
  function draw(c,key,x,y,h,time=0,m=0,phase=0,progress=1,dir=1,ribbon=null,pose=null){
-  const view=ribbon?c.getTransform():null;
+  const view=ribbon||pose?.trail?c.getTransform():null;
   if(!art.naturalWidth)return;
   if(!Object.hasOwn(styles,key))key='kenshi';
   const [base,light,w,wear]=styles[key],im=pose?battleTexture(texture(key)):texture(key);
@@ -104,9 +132,12 @@ const HeroRig=(()=>{
   const stride=-cos(phase+.34)*m,breath=sin(time*2.5)*(1-m);
   const spell=['moon','star','crystal','bow'].includes(w);
   const power=spell?.38:w==='lance'?1.36:heavy?1.28:w==='knife'?.81:1;
-  const shift=blend('shift',power*(86*push-49*load+24*follow)-39*brake-31*charge);
-  const run=m*(1-drive)*(1-.83*push);
-  const lean=blend('lean',.22*run+(heavy?.29:.19)*push-.13*load+.05*follow+.015*breath+
+  const swing=pose&&key==='kenshi'&&progress<1?sampleSwing(swings[step]||swings[0],progress):null;
+  const weight=swing?swing[1]:0;
+  const keyed=(k,v)=>swing?swing[k]+v*(1-weight):v;
+  const shift=blend('shift',keyed(2,power*(86*push-49*load+24*follow))-39*brake-31*charge);
+  const run=m*(1-drive)*(1-.83*push)*(1-weight);
+  const lean=blend('lean',keyed(4,.22*run+(heavy?.29:.19)*push-.13*load+.05*follow+.015*breath)+
     .36*dash+.15*glide-.17*brake+.14*turn-.11*charge);
   c.save();c.imageSmoothingEnabled=true;c.imageSmoothingQuality=pose?"low":"medium";c.translate(x,y);c.scale(dir*h/1530,h/1530);c.translate(-512,-1530);
   c.lineJoin='round';c.lineCap='round';
@@ -301,12 +332,58 @@ const HeroRig=(()=>{
   }
   // Wrist and fingers share the ornament's local frame. Keep the pommel behind
   // the wrist and the fingers in front of the handle.
+  // Sample the end of the rendered prop in canvas space, including every joint.
+  function paintTrail(){
+   const pts=pose.trail;
+   if(progress<.15||progress>.76)return;
+   const mat=view.inverse().multiply(c.getTransform());
+   const center=mat.transformPoint({x:0,y:0}),angle=Math.atan2(-mat.d,-mat.c);
+   const last=pts[pts.length-1];
+   if(!last||progress>last.t)pts.push({t:progress,center,angle});
+   while(pts.length&&progress-pts[0].t>.22)pts.shift();
+   if(!pts.length)return;
+   c.save();c.setTransform(view);
+   const fade=1-ramp(.4,.62),r=650*h/1530;
+   // Interpolate rotation around the moving hand instead of joining tips by chords.
+   const rim=[],edge=[];
+   function point(x,y,a,t){
+    const f=Math.max(0,1-(progress-t)/.22),dx=Math.cos(a)*r,dy=Math.sin(a)*r;
+    rim.push([x+dx,y+dy]);edge.push([x+dx*(1-f*.49),y+dy*(1-f*.49)]);
+   }
+   for(let i=1;i<pts.length;i++){
+    const p=pts[i-1],q=pts[i],da=q.angle-p.angle;
+    const turn=Math.atan2(sin(da),cos(da)),n=Math.ceil(Math.abs(turn)*9)+1;
+    for(let k=i===1?0:1;k<=n;k++){
+     const u=k/n;
+     point(p.center.x+(q.center.x-p.center.x)*u,p.center.y+(q.center.y-p.center.y)*u,p.angle+turn*u,p.t+(q.t-p.t)*u);
+    }
+   }
+   if(rim.length>1){
+    const a=rim[0],b=rim[rim.length-1],grad=c.createLinearGradient(...a,...b);
+    const tint=pose.just?'255,198,55':'100,201,255';
+    grad.addColorStop(0,'rgba('+tint+',0)');grad.addColorStop(.82,'rgba('+tint+',.54)');
+    grad.addColorStop(1,'rgba(255,255,245,.85)');
+    c.globalAlpha=fade;c.strokeStyle=grad;c.fillStyle=grad;c.lineWidth=h*(heavy?.026:.016);
+    c.beginPath();for(const v of rim)c.lineTo(...v);c.stroke();
+    for(const v of edge.reverse())c.lineTo(...v);c.closePath();c.fill();
+   }
+   if(pose.impact&&progress>=.29&&progress<.36){
+    c.translate(center.x+r*.73*cos(angle),center.y+r*.73*sin(angle));
+    c.globalAlpha=1-ramp(.29,.36);c.fillStyle='#fff3c7';
+    const d=h*(heavy?.12:.075);
+    c.beginPath();for(let i=0;i<8;i++){const l=i%2?d*.18:d;c.lineTo(l*cos(i*pi/4),l*sin(i*pi/4))}c.fill();
+   }
+   c.restore();
+  }
   function closedHand(angle,shoulderAngle){
    c.save();c.translate(800,738);
    c.rotate(angle);
    if(w==='whip'){
     c.save();c.translate(0,-209);vine(angle+lean+shoulderAngle);c.restore();rose();
-   }else gear(false);
+   }else{
+    if(swing&&pose.trail)paintTrail();
+    gear(false);
+   }
    c.rotate(-angle);
    const leather=c.createLinearGradient(-28,-26,23,24);
    leather.addColorStop(0,'#1a1625');leather.addColorStop(.45,'#53485a');
@@ -366,6 +443,10 @@ const HeroRig=(()=>{
      lower-=.5*load;
     }
    }
+   if(swing){
+    upper=keyed(near?8:5,upper)+(near?0:reach*.63);
+    lower=near?lower-.61*load:keyed(6,lower);
+   }
    const shoulder=blend('shoulder'+near,upper),elbow=blend('elbow'+near,lower);
    joint(ax,ay,shoulder,()=>{
     if(!still){
@@ -403,7 +484,7 @@ const HeroRig=(()=>{
      if(closed){
       const ready=pose?1.63-.55*m-.22*stride:1.96;
       const slash=backhand?2.29-1.73*ramp(.2,.54):.23+2.05*ramp(.19,.52);
-      const target=blend('target'+near,ready+(slash-ready)*ramp(0,.18)*(1-ramp(.6,1))+.5*aim*pulse-.72*charge+.45*drive);
+      const target=blend('target'+near,(swing?swing[7]+(ready-1.63)*(1-weight):ready+(slash-ready)*ramp(0,.18)*(1-ramp(.6,1)))+.43*aim*pulse-.72*charge+.45*drive);
       const tilt=blend('tilt'+near,.31+.10*stride+.75*pulse-.4*prep+reach);
       closedHand(w==='whip'?tilt-shoulder-elbow:target-shoulder-elbow-lean,shoulder+elbow);
       return;
@@ -424,7 +505,7 @@ const HeroRig=(()=>{
   // A stance covers 38% of a cycle. Swing returns heel first, then knee.
   const cycle=phase/(2*pi);
   const drop=blend('drop',pose?6+4*breath+run*(56+23*cos(2*phase-2.39))+
-    83*brake+48*turn+41*charge+power*(45*load+74*push)+
+    83*brake+48*turn+41*charge+keyed(3,power*(45*load+74*push))+
     102*dash-45*glide-30*jump:0);
   c.translate(shift,drop);
   const legs=[-1,1].map(side=>{
@@ -434,9 +515,10 @@ const HeroRig=(()=>{
    const toe=sin(pi*v),fold=toe*(1+.44*cos(pi*v));
    const half=(38+32*m)*.19*1530/88;
    const track=u<.38?1-2*u/.38:2*ease(v)-1-.49*sin(2*pi*v);
-   const rest=foot+side*(39*brake+power*push*(left?27:182));
+   const plant=swing?ramp(.045,.27)*(1-ramp(.68,1)):push;
+   const rest=foot+side*(39*brake+power*plant*(left?27:182));
    const tx=rest+(hip+half*track-rest)*run;
-   const ty=1410-(left?0:10)-run*fold*(54+124*m);
+   const ty=1410-(swing&&!left?49*(load+ramp(.68,.81)*(1-ramp(.81,1))):0)-(left?0:10)-run*fold*(54+124*m);
    const dx=tx-hip-shift+drive*(left?-330+192*travel:135+110*travel);
    const dy=ty-721-drop-drive*(left?124+118*glide:28+49*glide);
    const l1=Math.hypot(knee-hip,282),l2=Math.hypot(foot-knee,407);
