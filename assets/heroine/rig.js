@@ -82,14 +82,32 @@ const HeroRig=(()=>{
   const sin=Math.sin,cos=Math.cos,pi=Math.PI;
   const {dash=0,turn=0,brake=0,aim=0,step=0,charge=0,jump=0}=pose||{};
   const heavy=step===2,backhand=step===1;
+  // Crossfade joint parameters during interruptions without ghosting the image.
+  const blend=(name,value)=>{
+   if(!pose?.joints)return value;
+   const {joints,from,mix}=pose;
+   return joints[name]=from?.[name]===undefined?value:from[name]+(value-from[name])*mix;
+  };
   const ease=t=>t*t*(3-2*t);
-  const peak=heavy?.28:.32;
-  const pulse=pose?(progress<peak?ease(progress/peak):1-ease((progress-peak)/(1-peak))):sin(pi*progress)**2;
-  const arc=progress<1?sin(pi*progress)*sin(2*pi*progress):0;
+  // Time the weight shift, arm extension and follow-through independently.
+  const ramp=(a,b)=>ease(Math.max(0,Math.min(1,(progress-a)/(b-a))));
+  const start=heavy?.14:.1,hit=heavy?.31:.33;
+  const load=ramp(0,start)*(1-ramp(start,hit));
+  const pulse=ramp(start,hit)*(1-ramp(.46,1));
+  const follow=ramp(hit,.56)*(1-ramp(.56,1));
+  const push=ramp(.045,hit)*(1-ramp(.54,1));
+  const cut=(backhand?-1:1)*(follow-.72*load-.46*pulse);
+  const travel=pose?.travel??.5,glide=sin(pi*travel)*dash;
   const drive=Math.max(dash,jump*.7);
   const wind=sin(phase-.65)*m;
-  const prep=sin(2*pi*progress)*(1-progress);
-  const stride=sin(phase)*m,breath=sin(time*2.5)*(1-m);
+  const prep=load-.38*follow;
+  const stride=-cos(phase+.34)*m,breath=sin(time*2.5)*(1-m);
+  const spell=['moon','star','crystal','bow'].includes(w);
+  const power=spell?.38:w==='lance'?1.36:heavy?1.28:w==='knife'?.81:1;
+  const shift=blend('shift',power*(86*push-49*load+24*follow)-39*brake-31*charge);
+  const run=m*(1-drive)*(1-.83*push);
+  const lean=blend('lean',.22*run+(heavy?.29:.19)*push-.13*load+.05*follow+.015*breath+
+    .36*dash+.15*glide-.17*brake+.14*turn-.11*charge);
   c.save();c.imageSmoothingEnabled=true;c.imageSmoothingQuality=pose?"low":"medium";c.translate(x,y);c.scale(dir*h/1530,h/1530);c.translate(-512,-1530);
   c.lineJoin='round';c.lineCap='round';
   function shape(d,f,s=ink,l=6){
@@ -317,7 +335,7 @@ const HeroRig=(()=>{
    shape('M-28 -15L17 -20M-25 1L23 -6M-22 16L18 9',null,'#736478',5);
    shape('M-32 -23L-5 -45L20 -25L-6 -13Z',base,gold,3);
   }
-  const still=m<.001&&progress===1&&drive<.01&&brake<.03&&turn<.03&&charge<.03;
+  const still=!pose&&m<.001&&progress===1&&drive<.01&&brake<.03&&turn<.03&&charge<.03;
   function arm(near){
    const ax=near?392:615,ay=314,ex=near?360:652,ey=486;
    const hx=near?252:790,hy=762;
@@ -327,8 +345,28 @@ const HeroRig=(()=>{
    const counter=w==='bow'?-1.04:w==='twin'?-.88:w==='fist'?-.5:.23;
    const reach=aim*pulse*.55;
    const action=near?(.44*drive+.36*charge+.21*turn):(-.22*charge+.32*drive+reach+(backhand?-.18:0)*pulse);
-   const shoulder=action+(closed?(-.22*stride*(1-pulse)-.76*pulse-.28*prep):near?(.43*stride*(1-pulse)+counter*pulse):(-.38*stride*(1-pulse)-lift*pulse+.37*prep));
-   const elbow=still?0:-.39*drive-.18*charge+(closed?(-.28*m-.42*pulse-.33*prep):near?(-.09-.41*m*(1-pulse)-(w==='bow'?.69:0)*pulse):(-.05-.46*m*(1-pulse)-.25*pulse));
+   let upper=action+(near?.27*push-.26*load-.17*glide:-.19*load+.24*follow+.27*glide)+(closed?(-.38*stride*(1-pulse)-.76*pulse-.28*prep):near?(.59*stride*(1-pulse)+counter*pulse):(-.38*stride*(1-pulse)-lift*pulse+.37*prep));
+   let lower=still?0:-.39*drive-.18*charge+(closed?(-.34*m*(1-pulse)-.25*pulse-.33*prep):near?(-.09-.91*m*(1-pulse)-(w==='bow'?.69:0)*pulse):(-.05-.46*m*(1-pulse)-.25*pulse));
+   if(pose){
+    // Keep a guard between alternating hits. The free arm leads a spell.
+    if(w==='fist'||w==='twin'){
+     const strike=near===backhand?pulse:0;
+     const guard=(1-drive)*(1-.52*m*(1-pulse));
+     upper+=( (near?.07:.38)-(near?1.68:1.47)*strike-upper)*guard;
+     lower+=(-2.13+(near?1.91:2.02)*strike-lower)*guard;
+    }else if(w==='bow'&&near){
+     upper+=(.14-upper)*push;lower+=(-2.47-lower)*push;
+    }else if(cast){
+     upper+=near?-1.16*push:.36*load;
+     lower+=near?-.82*push:-.54*load;
+    }else if(w==='lance'){
+     upper+=near?.47*push:.47*load-.18*push;
+    }else if(w==='hammer'){
+     upper+=near?-.68*load:-.83*load+.4*follow;
+     lower-=.5*load;
+    }
+   }
+   const shoulder=blend('shoulder'+near,upper),elbow=blend('elbow'+near,lower);
    joint(ax,ay,shoulder,()=>{
     if(!still){
      if(near){
@@ -363,15 +401,17 @@ const HeroRig=(()=>{
       gem(328,598,23);
      }
      if(closed){
-      const target=1.96-.72*m*(1-pulse)-.25*stride*(1-pulse)-1.02*pulse-1.1*prep+(backhand?1.07:-.87)*arc+.65*aim*pulse-.77*charge+.45*drive;
-      const tilt=.31+.10*stride+.75*pulse-.4*prep+reach;
-      closedHand(w==='whip'?tilt-shoulder-elbow:Math.min(2.08,target-shoulder-elbow),shoulder+elbow);
+      const ready=pose?1.63-.55*m-.22*stride:1.96;
+      const slash=backhand?2.29-1.73*ramp(.2,.54):.23+2.05*ramp(.19,.52);
+      const target=blend('target'+near,ready+(slash-ready)*ramp(0,.18)*(1-ramp(.6,1))+.5*aim*pulse-.72*charge+.45*drive);
+      const tilt=blend('tilt'+near,.31+.10*stride+.75*pulse-.4*prep+reach);
+      closedHand(w==='whip'?tilt-shoulder-elbow:target-shoulder-elbow-lean,shoulder+elbow);
       return;
      }
      c.save();c.translate(hx,hy);
-     const target=w==='bow'?.06:cast?.15+.43*pulse:w==='lance'?.21+1.16*pulse:
-       w==='fist'?0:near?-.43+1.53*pulse:.32+1.28*pulse-.84*prep;
-     c.rotate(target-shoulder-elbow+.08*stride+(near?0:reach+(cast||w==='bow'?.12:backhand?.78:-.65)*arc-.31*charge));
+     const target=blend('target'+near,w==='bow'?.06:cast?.15+.43*pulse:w==='lance'?.21+1.08*push:
+       w==='fist'?0:near?-.43+1.53*pulse:.32+1.28*pulse-.84*prep);
+     c.rotate(target-shoulder-elbow+.08*stride+(near?0:reach+(cast||w==='bow'?.12:w==='lance'?.06:1.02)*cut-.31*charge));
      gear(near);c.restore();
      if((!near&&w!=='fist')||(near&&w==='twin')){
       c.save();c.translate(hx,hy);
@@ -380,26 +420,39 @@ const HeroRig=(()=>{
     });
    });
   }
-  // A stance phase and a flexed recovery phase half a cycle apart.
+  // Solve thigh and shin from an ankle path in ground coordinates.
+  // A stance covers 38% of a cycle. Swing returns heel first, then knee.
+  const cycle=phase/(2*pi);
+  const drop=blend('drop',pose?6+4*breath+run*(56+23*cos(2*phase-2.39))+
+    83*brake+48*turn+41*charge+power*(45*load+74*push)+
+    102*dash-45*glide-30*jump:0);
+  c.translate(shift,drop);
   const legs=[-1,1].map(side=>{
-   const left=side<0,t=phase+(left?pi:0);
-   const hip=left?435:580,knee=left?360:577,foot=left?279:615;
-   // A planted foot travels backwards. The returning knee leads the ankle.
-   const lift=Math.max(0,-cos(t))*m;
-   const bend=(brake*.55+turn*.38+charge*.45+pulse*(heavy?.56:.32));
-   const swing=.305*m*sin(t)-.72*lift+.10*m*(left?-1:1);
-   const plant=.5*bend+side*(pulse*.17+brake*.13);
-   const a=(swing-plant)*(1-drive)+(left?.22:-.95)*drive;
-   const b=(1.23*lift+.11*m+bend)*(1-drive)+(left?.81:1.04)*drive;
-   const bottom=721+(knee-hip)*sin(a)+282*cos(a)+(foot-knee)*sin(a+b)+(left?526:511)*cos(a+b);
-   return {left,hip,knee,a,b,bottom};
+   const left=side<0,u=(cycle+(left?.5:0))%1;
+   const hip=left?435:580,knee=left?360:577,foot=left?279:608;
+   const v=Math.max(0,(u-.38)/.62);
+   const toe=sin(pi*v),fold=toe*(1+.44*cos(pi*v));
+   const half=(38+32*m)*.19*1530/88;
+   const track=u<.38?1-2*u/.38:2*ease(v)-1-.49*sin(2*pi*v);
+   const rest=foot+side*(39*brake+power*push*(left?27:182));
+   const tx=rest+(hip+half*track-rest)*run;
+   const ty=1410-(left?0:10)-run*fold*(54+124*m);
+   const dx=tx-hip-shift+drive*(left?-330+192*travel:135+110*travel);
+   const dy=ty-721-drop-drive*(left?124+118*glide:28+49*glide);
+   const l1=Math.hypot(knee-hip,282),l2=Math.hypot(foot-knee,407);
+   const clip=x=>Math.max(-1,Math.min(1,x));
+   const d=Math.min(l1+l2-.01,Math.hypot(dx,dy));
+   const upper=Math.atan2(-dx,dy)-Math.acos(clip((d*d+l1*l1-l2*l2)/(2*d*l1)));
+   const flex=Math.acos(clip((d*d-l1*l1-l2*l2)/(2*l1*l2)));
+   const thigh=upper-Math.atan2(hip-knee,282);
+   const shin=upper+flex-Math.atan2(knee-foot,407);
+   const a=blend('a'+side,thigh);
+   const b=blend('b'+side,shin-thigh);
+   const ankle=blend('ankle'+side,.73*run*fold+drive*(left?.86:.13)-shin);
+   return {left,hip,knee,foot,a,b,ankle};
   });
-  const rise=1529-Math.max(...legs.map(l=>l.bottom));
-  const flight=3.5+3.5*cos(2*phase);
-  c.translate(0,rise-flight*m-18*jump);
-  const lean=.19*m+(heavy?.28:.17)*pulse-.09*prep+.013*breath+.43*dash-.15*brake+.13*turn-.11*charge;
   joint(506,693,lean,()=>{
-   if(!still)joint(490,162,.22*m+.07*wind+.014*breath+.22*drive+.09*turn+.07*pulse,()=>{
+   if(!still)joint(490,162,.22*m+.07*wind+.014*breath+.22*drive+.09*turn+.13*follow-.08*load+.03*sin(time*2.5-.8),()=>{
     shape('M405 93Q353 302 261 473Q206 577 267 616Q227 563 290 476Q239 576 295 641L288 593Q308 646 357 660L331 615Q392 672 454 651L435 610L616 575L640 609L574 107Z','#1e1b2b');
     shape('M396 172Q349 383 273 504Q240 568 278 622M374 276Q262 595 348 651M390 304Q302 584 389 645M436 301Q344 575 420 638',null,'#47424e',4);
     shape('M406 181Q335 443 276 590M426 178Q384 493 327 625M523 182L568 555',null,'#393443',9);
@@ -411,12 +464,19 @@ const HeroRig=(()=>{
    if(!still)arm(false);
   });
   if(!still)joint(661,614,.24*m+.1*wind+.27*drive+.11*turn,()=>part('train'));
-  if(!still)for(const {left,hip,knee,a,b} of legs.slice().reverse()){
+  if(!still)for(const {left,hip,knee,foot,a,b,ankle} of legs.slice().reverse()){
    joint(hip,721,a,()=>{
+    // An underlayer closes the joint when the leg swings past the skirt.
+    c.fillStyle=ink;c.beginPath();c.ellipse(hip,730,62,66,0,0,2*pi);c.fill();
+    c.fillStyle='#df987b';c.beginPath();c.ellipse(hip+(knee-hip)*.45,841,47,97,left?.26:0,0,2*pi);c.fill();
     part(left?'thighL':'thighR');
     joint(knee,1003,b,()=>{
      c.fillStyle='#422f42';c.beginPath();c.ellipse(knee,1003,39,43,.12,0,2*pi);c.fill();
-     part(left?'bootL':'bootR');
+     const boot=left?'bootL':'bootR';
+     c.save();c.beginPath();c.rect(0,900,1024,533);c.clip();part(boot);c.restore();
+     joint(foot,1410,ankle,()=>{
+      c.beginPath();c.rect(0,1383,1024,164);c.clip();part(boot);
+     });
     });
    });
   }

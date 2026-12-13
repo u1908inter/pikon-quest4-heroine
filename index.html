@@ -587,7 +587,7 @@ JUST とジャスト回避のあとは「ひらめき」やすい。技は U・I
 <div class="startArea"><button class="tap" type="button"><i></i><span>冒険を始める</span><i></i></button></div>
 <p class="tf">© u1908inter</p></div></div>
 <script src="assets/scene/world.js"></script>
-<script src="assets/heroine/rig.js?v=8"></script>
+<script src="assets/heroine/rig.js?v=9"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -1313,7 +1313,11 @@ function motionState(P){
  const dash=P.dash>0,warp=dist>34||P.jump||G.fade;
  const [ix,iy]=inputVec(),strength=Math.hypot(ix,iy);
  if(warp){a.echo.length=0;a.dust.length=0}
- if(a.swing!==P.sw){a.swing=P.sw;a.age=G.t-P.sw<.32?0:1}
+ const changed=a.swing!==P.sw;
+ if((changed&&a.age<.34)||dash!==!!a.wasDash){
+  a.from=a.pose?.joints;a.blendTime=0;
+ }
+ if(changed){a.swing=P.sw;a.age=G.t-P.sw<.32?0:1}
  if(!G.pause&&!G.hintP&&!G.cardShow){
   // Move into contact during hit-stop, then hold the contact pose.
   a.age+=G.stop>0?Math.min(rdtH,Math.max(0,.082-a.age)):dt;
@@ -1326,12 +1330,16 @@ function motionState(P){
  a.dir=dir;
  a.turn=reverse&&a.speed>.23?1:a.turn*Math.exp(-dt*19);
  const old=a.speed;
- const speed=warp||dash?0:dt?Math.min(1.22,dist/dt/118):old;
+ const speed=warp||dash||a.wasDash?0:dt?Math.min(1.22,dist/dt/118):old;
  a.speed+=(speed-old)*(1-Math.exp(-dt*(speed>old?36:23)));
  if(a.speed<.01)a.speed=0;
  a.brake=Math.max(a.brake*Math.exp(-dt*17),!strength&&!dash?Math.max(0,old-speed):0);
  const last=a.phase;
- if(!warp&&!dash)a.phase+=dist*TAU/55;
+ // Shorter steps at a walk. Keep the ground speed tied to distance.
+ const cadence=Math.min(1,a.speed);
+ if(!warp&&!dash)a.phase+=dist*TAU/(38+32*cadence);
+ if(dash&&!a.wasDash)a.dashSpan=Math.max(.01,P.dash+dt);
+ const travel=dash?1-P.dash/a.dashSpan:1;
  if(a.speed===0&&!dash)a.phase=0;
  a.dash+=(+dash-a.dash)*(1-Math.exp(-dt*(dash?72:25)));
  if(dash&&a.dash<.24)a.dash=.24;
@@ -1344,8 +1352,14 @@ function motionState(P){
  }
  a.dust=a.dust.filter(d=>G.t-d.t<.21);
  a.echo=a.echo.filter(d=>G.t-d.t<.13);
- a.pose={dash:a.dash,brake:a.brake,turn:a.turn,step:P.step||0,
+ if(a.from){
+  a.blendTime+=dt||(!G.pause&&G.stop>0?rdtH:0);
+  if(a.blendTime>=.055)a.from=null;
+ }
+ a.pose={joints:{},from:a.from,mix:a.from?a.blendTime/.055:1,travel,dash:a.dash,brake:a.brake,turn:a.turn,step:P.step||0,
   aim:Math.sin(P.face),charge:Math.min(1,(P.chg||0)*1.6),jump:P.jump?Math.sin(Math.PI*P.jump.t/P.jump.d):0};
+ // A dodge interrupts the swing. Never resume the old swing on landing.
+ if(dash)a.age=1;
  a.attack=dash?1:t;
  return a;
 }
