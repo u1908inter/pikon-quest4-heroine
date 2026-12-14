@@ -589,17 +589,31 @@ const HeroRig=(()=>{
     });
    });
   }
+  // Low battle boot. Both contact patches share the same baseline, 102 below the ankle.
+  function drawBoot(left){
+   const leather=c.createLinearGradient(-36,30,94,0);
+   leather.addColorStop(0,'#161426');leather.addColorStop(.28,'#393347');
+   leather.addColorStop(.48,'#242032');leather.addColorStop(.77,'#514756');leather.addColorStop(1,'#1b1627');
+   const brass=left?'#b18c57':'#edc787';
+   shape('M-34 71L-40 94Q-40 102 -31 102H6L13 98H46L53 102H103Q123 102 127 91L125 78Z','#161321','#110e1d',4);
+   shape('M-30 -22Q-34 5 -29 27Q-40 57 -40 83Q-36 93 11 87L53 91Q111 94 125 82Q125 68 101 62L64 49Q35 28 31 -20L7 -30Z',leather,'#100e1d',4);
+   shape('M-39 83Q-20 91 10 86Q100 97 125 82',null,brass,6);
+   shape('M-16 34Q35 19 68 48L83 52Q49 46 39 82Q34 52 -16 34Z','#161222','#716071',2);
+   shape('M-31 -2L5 15L34 -6L9 33Z','#252031',brass,4);
+   shape('M-11 10L5 -10L19 12L7 27Z','#6d6480',brass,3);
+   shape('M76 62Q96 62 112 71Q96 67 83 68Z','#99879a',null);
+  }
   // Solve thigh and shin from an ankle path in ground coordinates.
   // Walking has double support, running has a flight phase.
   const cycle=phase/(2*pi);
   const walkBob=23*settle,runBob=32*settle;
   const gaitDrop=walkBob+jog*(runBob-walkBob)+28*m;
   const restDrop=depth*brace*(1-.40*m)*(1-.72*weight)*(1-.55*push)*(1-.32*brake);
-  const drop=blend('drop',pose?8+(swordPose?30*weight:0)+restDrop+8*breath+gaitMix*gaitDrop+
+  const desiredDrop=pose?8+(swordPose?30*weight:0)+restDrop+8*breath+gaitMix*gaitDrop+
     83*brake+48*turn+41*charge+keyed(3,power*(45*load+74*push))+
-    102*dash-45*glide-30*jump:0);
-  c.translate(shift,drop);
-  const legs=[-1,1].map(side=>{
+    102*dash-45*glide-30*jump:0;
+
+  const goals=[-1,1].map(side=>{
    const left=side<0,u=(cycle+(left?.5:0))%1;
    const hip=left?435:580,knee=left?360:577,foot=left?279:608;
    const v=Math.max(0,(u-contact)/(1-contact));
@@ -614,15 +628,33 @@ const HeroRig=(()=>{
      foot+side*(spread*poised+39*brake+power*plant*(left?27:182));
    const strideX=half*track*(.34+.66*along);
    const tx=rest+(hip-side*(43-(swordPose?76:spread)*.16)+strideX-rest)*gaitMix;
-   const footLift=(35+34*m+117*jog)*fold;
-   const heel=sin(pi*v)*(.12+.47*jog)+.12*fold;
+   // Heel strike, a long flat support, then a short roll over the toe.
+   // Rotate about the patch touching the floor so that its screen position stays fixed.
+   const support=u/contact;
+   const rise=(x,a,b)=>ease(Math.max(0,Math.min(1,(x-a)/(b-a))));
+   const strike=-.18+.105*jog,release=.145+.14*jog;
+   const roll=u<contact?
+    strike*(1-rise(support,0,.17))+release*rise(support,.82,1):
+    release+(.13+.23*jog)*sin(pi*v)**2-(release-strike)*rise(v,.29,.87);
+   const pitch=roll*gaitMix+drive*(left?.63:.12);
+   const pivot=pitch<0?-32:104;
+   const rollX=pivot*(1-cos(pitch))+102*sin(pitch);
+   const rollY=102*(1-cos(pitch))-pivot*sin(pitch);
+   const lift=(57+31*m+99*jog)*fold;
    const ground=(pose?.depth||0)*track*26;
-   // Let the trailing heel release as the shin tilts. Keep the front sole planted.
-   const heelRaise=left?(swordPose?.075:.42)*poised*(depth/188)*(1-gaitMix):0;
-   const ty=1410+(left&&!swordPose?2:23)-heelRaise*(swordPose?90:17)-(swing&&!left?49*(load+ramp(.68,.81)*(1-ramp(.81,1))):0)+gaitMix*(ground-footLift);
-   const dx=tx-hip-shift+drive*(left?-330+192*travel:135+110*travel);
-   const dy=ty-721-drop-drive*(left?124+118*glide:28+49*glide);
+   const ty=1428+rollY-(swing&&!left?49*(load+ramp(.68,.81)*(1-ramp(.81,1))):0)+gaitMix*(ground-lift);
+   const dx=tx+rollX-hip-shift+drive*(left?-330+192*travel:135+110*travel);
+   const height=ty-721-drive*(left?124+118*glide:28+49*glide);
    const l1=Math.hypot(knee-hip,282),l2=Math.hypot(foot-knee,407);
+   const minDrop=height-Math.sqrt(Math.max(0,(l1+l2-1)**2-dx*dx));
+   return {side,left,hip,knee,foot,pitch,dx,height,l1,l2,minDrop};
+  });
+  // Lower the hips just enough for the support leg to reach the floor.
+  const drop=blend('drop',Math.max(desiredDrop,Math.min(desiredDrop+105,
+   Math.max(goals[0].minDrop,goals[1].minDrop))));
+  c.translate(shift,drop);
+  const legs=goals.map(({side,left,hip,knee,foot,pitch,dx,height,l1,l2})=>{
+   const dy=height-drop;
    const clip=x=>Math.max(-1,Math.min(1,x));
    const d=Math.min(l1+l2-.01,Math.hypot(dx,dy));
    const upper=Math.atan2(-dx,dy)-Math.acos(clip((d*d+l1*l1-l2*l2)/(2*d*l1)));
@@ -631,7 +663,7 @@ const HeroRig=(()=>{
    const shin=upper+flex-Math.atan2(knee-foot,407);
    const a=blend('a'+side,thigh);
    const b=blend('b'+side,shin-thigh);
-   const ankle=blend('ankle'+side,heelRaise+heel*gaitMix+drive*(left?.86:.13)-shin);
+   const ankle=blend('ankle'+side,pitch-a-b);
    return {left,hip,knee,foot,a,b,ankle};
   });
   joint(506,693,lean,()=>{
@@ -658,10 +690,7 @@ const HeroRig=(()=>{
      const boot=left?'bootL':'bootR';
      c.save();c.beginPath();c.rect(0,900,1024,533);c.clip();part(boot);c.restore();
      joint(foot,1410,ankle,()=>{
-      c.beginPath();c.rect(0,1383,1024,164);c.clip();
-      if(swordPose&&left){
-       c.translate(foot-608,0);part('bootR');
-      }else part(boot);
+      c.translate(foot,1410);drawBoot(left);
      });
     });
    });
