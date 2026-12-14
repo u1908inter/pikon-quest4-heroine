@@ -606,7 +606,7 @@ JUST とジャスト回避のあとは「ひらめき」やすい。技は U・I
 <div class="startArea"><button class="tap" type="button"><i></i><span>冒険を始める</span><i></i></button></div>
 <p class="tf">© u1908inter</p></div></div>
 <script src="assets/scene/world.js?v=11"></script>
-<script src="assets/heroine/rig.js?v=10"></script>
+<script src="assets/heroine/rig.js?v=12"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -1367,14 +1367,21 @@ function motionState(P){
  a.dir=dir;
  a.turn=reverse&&a.speed>.23?1:a.turn*Math.exp(-dt*19);
  const old=a.speed;
- const speed=warp||dash||a.wasDash?0:dt?Math.min(1.22,dist/dt/118):old;
+ // Exclude passive displacement from foot cadence (recoil, knockback).
+ const travelDist=Math.min(dist,Math.hypot(P.mvx||0,P.mvy||0)*dt);
+ const speed=warp||dash||a.wasDash?0:dt?Math.min(1.22,travelDist/dt/118):old;
  a.speed+=(speed-old)*(1-Math.exp(-dt*(speed>old?36:23)));
  if(a.speed<.01)a.speed=0;
  a.brake=Math.max(a.brake*Math.exp(-dt*17),!strength&&!dash?Math.max(0,old-speed):0);
  const last=a.phase;
  // Shorter steps at a walk. Keep the ground speed tied to distance.
- const cadence=Math.min(1,a.speed);
- if(!warp&&!dash)a.phase+=dist*TAU/(38+32*cadence);
+ const gait=HeroRig.gait(S.job,Math.min(1,a.speed));
+ if(!warp&&!dash&&!a.wasDash&&travelDist>.001){
+  const smooth=1-Math.exp(-dt*27);
+  a.along=(a.along??Math.abs(dx)/dist)*(1-smooth)+Math.abs(dx)/dist*smooth;
+  a.depth=(a.depth??dy/dist)*(1-smooth)+dy/dist*smooth;
+  a.phase+=travelDist*TAU/gait.length;
+ }
  if(dash&&!a.wasDash)a.dashSpan=Math.max(.01,P.dash+dt);
  const travel=dash?1-P.dash/a.dashSpan:1;
  if(a.speed===0&&!dash)a.phase=0;
@@ -1394,7 +1401,7 @@ function motionState(P){
   if(a.blendTime>=.055)a.from=null;
  }
  if(reverse||dash||t>=1)a.trail.length=0;
- a.pose={impact:blade&&P.bladeHit===P.sw,trail:blade&&fxOn()?a.trail:null,just:P.just,joints:{},from:a.from,mix:a.from?a.blendTime/.055:1,travel,dash:a.dash,brake:a.brake,turn:a.turn,step:P.step||0,
+ a.pose={along:a.along,depth:a.depth,impact:blade&&P.bladeHit===P.sw,trail:blade&&fxOn()?a.trail:null,just:P.just,joints:{},from:a.from,mix:a.from?a.blendTime/.055:1,travel,dash:a.dash,brake:a.brake,turn:a.turn,step:P.step||0,
   aim:Math.sin(P.face),charge:Math.min(1,(P.chg||0)*1.6),jump:P.jump?Math.sin(Math.PI*P.jump.t/P.jump.d):0};
  // A dodge interrupts the swing. Never resume the old swing on landing.
  if(dash)a.age=1;

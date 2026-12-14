@@ -35,6 +35,31 @@ const HeroRig=(()=>{
   summon:['#bb387c','#fca9fa','moon','veil'],
   dragoon:['#137fa4','#81faff','lance','wing']
  };
+ // Stride length at cruise, stance fraction, hip compression, torso pitch,
+ // free-arm swing, carrying arm, elbow and carried prop offset. Visual only.
+ const gaits={
+  blade:  [71,.60, 9,.18,.54,-.22,-.36, .00],
+  rune:   [69,.61,13,.16,.48,-.23,-.37, .42],
+  guard:  [64,.64,37,.20,.12,-.26,-.46, .46],
+  hammer: [66,.64,29,.15,.39,-.25,-.58,-.27],
+  crystal:[68,.61, 4,.09,.38,-.21,-.40,-.17],
+  moon:   [67,.62, 7,.10,.34,-.23,-.48,-.22],
+  star:   [65,.60, 6,.11,.43,-.27,-.51,-.12],
+  bow:    [73,.59,13,.20,.41,-.35,-.32,-.15],
+  dirk:   [70,.58,18,.23,.56, .04,-.46, .51],
+  knife:  [68,.57,27,.28,.62, .11,-.53, .67],
+  twin:   [66,.56,42,.32,.57, .19,-.49, .78],
+  fist:   [62,.59,32,.23,.26, .05,-.96, .00],
+  whip:   [72,.60,12,.17,.51,-.13,-.43, .00],
+  lance:  [74,.62,17,.21,.40,-.30,-.28, .81]
+ };
+ function gait(key,m){
+  const profile=gaits[(styles[key]||styles.kenshi)[2]];
+  const t=Math.max(0,Math.min(1,(m-.5)/.36)),jog=t*t*(3-2*t);
+  const contact=profile[1]-.205*jog;
+  const cycleLength=(18+23*Math.min(1,m/.62))*(1-jog)+profile[0]*jog;
+  return {profile,jog,contact,length:cycleLength*(1+(profile[0]-69)/100*(1-jog))};
+ }
  const masks={
   body:'M303 223L353 0H708V389L638 405L627 487L661 544L688 570L720 702L681 780L641 755L615 742L592 750L517 768L458 724L392 724L310 772L301 740L372 617L425 543L480 478L440 395L421 363L404 329L348 325Z',
   train:'M640 579L685 575L745 774L786 910L681 1179L663 972L648 867L647 756Z',
@@ -129,15 +154,21 @@ const HeroRig=(()=>{
   const drive=Math.max(dash,jump*.7);
   const wind=sin(phase-.65)*m;
   const prep=load-.38*follow;
-  const stride=-cos(phase+.34)*m,breath=sin(time*2.5)*(1-m);
+  const {profile,jog,contact,length}=gait(key,m);
+  const [, ,sink,pitch,armArc,carry,bend,propAngle]=profile;
+  const move=ease(Math.min(1,m/.16)),along=pose?.along??1;
+  const stride=-cos(phase+.18)*move*(.29+.23*m+.48*jog);
+  const breath=sin(time*2.5)*(1-m);
   const spell=['moon','star','crystal','bow'].includes(w);
   const power=spell?.38:w==='lance'?1.36:heavy?1.28:w==='knife'?.81:1;
   const swing=pose&&key==='kenshi'&&progress<1?sampleSwing(swings[step]||swings[0],progress):null;
   const weight=swing?swing[1]:0;
   const keyed=(k,v)=>swing?swing[k]+v*(1-weight):v;
-  const shift=blend('shift',keyed(2,power*(86*push-49*load+24*follow))-39*brake-31*charge);
+  const gaitMix=move*(1-drive)*(1-weight)*(1-push)*(1-charge)*(1-.62*brake);
+  const sway=sin(phase-.28)*gaitMix*(13-6*jog);
+  const shift=blend('shift',keyed(2,power*(86*push-49*load+24*follow))-39*brake-31*charge+sway);
   const run=m*(1-drive)*(1-.83*push)*(1-weight);
-  const lean=blend('lean',keyed(4,.22*run+(heavy?.29:.19)*push-.13*load+.05*follow+.015*breath)+
+  const lean=blend('lean',keyed(4,pitch*run*(.78+.22*jog)+.016*stride+(heavy?.29:.19)*push-.13*load+.05*follow+.015*breath)+
     .36*dash+.15*glide-.17*brake+.14*turn-.11*charge);
   c.save();c.imageSmoothingEnabled=true;c.imageSmoothingQuality=pose?"low":"medium";c.translate(x,y);c.scale(dir*h/1530,h/1530);c.translate(-512,-1530);
   c.lineJoin='round';c.lineCap='round';
@@ -443,6 +474,15 @@ const HeroRig=(()=>{
      lower-=.5*load;
     }
    }
+   if(gaitMix>0){
+    const guard=w==='guard',close=w==='fist',light=w==='twin'||w==='knife'||w==='dirk';
+    const back=near?armArc:light?-.46:-.13;
+    const base=near?(guard?-.42:close?-.24:.05):carry;
+    const curl=near?(guard?-1.14:close?-1.47:-.27-.64*m):bend;
+    const swingMix=gaitMix*(1-load);
+    upper+=(base+back*stride-upper)*swingMix;
+    lower+=(curl+(near?.17:-.085)*stride-lower)*swingMix;
+   }
    if(swing){
     upper=keyed(near?8:5,upper)+(near?0:reach*.63);
     lower=near?lower-.61*load:keyed(6,lower);
@@ -482,7 +522,7 @@ const HeroRig=(()=>{
       gem(328,598,23);
      }
      if(closed){
-      const ready=pose?1.63-.55*m-.22*stride:1.96;
+      const ready=pose?1.63-.19*m-.07*stride:1.96;
       const slash=backhand?2.29-1.73*ramp(.2,.54):.23+2.05*ramp(.19,.52);
       const target=blend('target'+near,(swing?swing[7]+(ready-1.63)*(1-weight):ready+(slash-ready)*ramp(0,.18)*(1-ramp(.6,1)))+.43*aim*pulse-.72*charge+.45*drive);
       const tilt=blend('tilt'+near,.31+.10*stride+.75*pulse-.4*prep+reach);
@@ -492,7 +532,7 @@ const HeroRig=(()=>{
      c.save();c.translate(hx,hy);
      const target=blend('target'+near,w==='bow'?.06:cast?.15+.43*pulse:w==='lance'?.21+1.08*push:
        w==='fist'?0:near?-.43+1.53*pulse:.32+1.28*pulse-.84*prep);
-     c.rotate(target-shoulder-elbow+.08*stride+(near?0:reach+(cast||w==='bow'?.12:w==='lance'?.06:1.02)*cut-.31*charge));
+     c.rotate(target-shoulder-elbow+(near?0:propAngle*gaitMix*(1-load))+.055*stride+(near?0:reach+(cast||w==='bow'?.12:w==='lance'?.06:1.02)*cut-.31*charge));
      gear(near);c.restore();
      if((!near&&w!=='fist')||(near&&w==='twin')){
       c.save();c.translate(hx,hy);
@@ -502,23 +542,31 @@ const HeroRig=(()=>{
    });
   }
   // Solve thigh and shin from an ankle path in ground coordinates.
-  // A stance covers 38% of a cycle. Swing returns heel first, then knee.
+  // Walking has double support, running has a flight phase.
   const cycle=phase/(2*pi);
-  const drop=blend('drop',pose?6+4*breath+run*(56+23*cos(2*phase-2.39))+
+  const walkBob=12*cos(phase*2-.58),runBob=20*cos(phase*2-contact*pi*2);
+  const gaitDrop=sink+19+walkBob+jog*(34+runBob-walkBob);
+  const drop=blend('drop',pose?6+4*breath+gaitMix*gaitDrop+
     83*brake+48*turn+41*charge+keyed(3,power*(45*load+74*push))+
     102*dash-45*glide-30*jump:0);
   c.translate(shift,drop);
   const legs=[-1,1].map(side=>{
    const left=side<0,u=(cycle+(left?.5:0))%1;
    const hip=left?435:580,knee=left?360:577,foot=left?279:608;
-   const v=Math.max(0,(u-.38)/.62);
-   const toe=sin(pi*v),fold=toe*(1+.44*cos(pi*v));
-   const half=(38+32*m)*.19*1530/88;
-   const track=u<.38?1-2*u/.38:2*ease(v)-1-.49*sin(2*pi*v);
+   const v=Math.max(0,(u-contact)/(1-contact));
+   const fold=sin(pi*v)**2*(1+.4*cos(pi*v));
+   // Match ground velocity on both sides of toe-off and heel strike.
+   const half=length*contact*.5*1530/88;
+   const track=u<contact?1-2*u/contact:
+     2*ease(v)-1-2*(1-contact)/contact*v*(1-v)*(1-2*v);
    const plant=swing?ramp(.045,.27)*(1-ramp(.68,1)):push;
    const rest=foot+side*(39*brake+power*plant*(left?27:182));
-   const tx=rest+(hip+half*track-rest)*run;
-   const ty=1410-(swing&&!left?49*(load+ramp(.68,.81)*(1-ramp(.81,1))):0)-(left?0:10)-run*fold*(54+124*m);
+   const strideX=half*track*(.34+.66*along);
+   const tx=rest+(hip-side*43+strideX-rest)*gaitMix;
+   const footLift=(35+34*m+117*jog)*fold;
+   const heel=sin(pi*v)*(.12+.47*jog)+.12*fold;
+   const ground=(pose?.depth||0)*track*26;
+   const ty=1410-(swing&&!left?49*(load+ramp(.68,.81)*(1-ramp(.81,1))):0)-(left?0:10)+gaitMix*(ground-footLift);
    const dx=tx-hip-shift+drive*(left?-330+192*travel:135+110*travel);
    const dy=ty-721-drop-drive*(left?124+118*glide:28+49*glide);
    const l1=Math.hypot(knee-hip,282),l2=Math.hypot(foot-knee,407);
@@ -530,7 +578,7 @@ const HeroRig=(()=>{
    const shin=upper+flex-Math.atan2(knee-foot,407);
    const a=blend('a'+side,thigh);
    const b=blend('b'+side,shin-thigh);
-   const ankle=blend('ankle'+side,.73*run*fold+drive*(left?.86:.13)-shin);
+   const ankle=blend('ankle'+side,heel*gaitMix+drive*(left?.86:.13)-shin);
    return {left,hip,knee,foot,a,b,ankle};
   });
   joint(506,693,lean,()=>{
@@ -595,5 +643,5 @@ const HeroRig=(()=>{
   });
   c.restore();
  }
- return {draw,art,ready:Promise.all([art,relic,extras].map(im=>im.decode().catch(()=>{})))};
+ return {draw,art,gait,ready:Promise.all([art,relic,extras].map(im=>im.decode().catch(()=>{})))};
 })();
