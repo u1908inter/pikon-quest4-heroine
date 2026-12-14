@@ -63,7 +63,7 @@ const HeroRig=(()=>{
  // Combat posture in illustration coordinates: hip depth, backshift,
  // torso pitch and additional distance between the feet at rest.
  const stance={
-  blade:[117,52,.19,76],rune:[131,60,.21,83],guard:[188,88,.30,119],
+  blade:[114,5,.145,183],rune:[131,60,.21,83],guard:[188,88,.30,119],
   hammer:[181,91,.29,115],lance:[153,78,.25,105],crystal:[44,19,.066,23],
   moon:[52,24,.08,28],star:[49,20,.072,26],bow:[85,35,.13,55],
   whip:[100,41,.16,67],twin:[148,58,.28,91],fist:[138,45,.21,84],
@@ -182,10 +182,15 @@ const HeroRig=(()=>{
   const stepBeat=2*phase-(.57+jog*(contact*2*pi-.57));
   const settle=cos(stepBeat);
   const sway=(sin(phase-.28)*(18-6*jog)+9*sin(stepBeat-.55))*gaitMix;
+  // A distinct battle silhouette, retained for short steps and released into the run.
+  const swordPose=pose&&key==='kenshi';
+  const readyMix=swordPose?brace*(1-jog*.91)*(1-.18*move):0;
+  const quiet=readyMix*(1-weight)*(1-push);
+  const rock=sin(time*2.5-.68)*quiet*(1-m);
   const seat=poised*backset*(1-.47*m);
   const chest=poised*bodyAngle*(1-.60*m)+gaitMix*(.046*cos(stepBeat-.61)+.018*sin(phase))+
     .024*sin(time*2.5-.38)*brace*(1-m);
-  const shift=blend('shift',keyed(2,power*(86*push-49*load+24*follow))-39*brake-31*charge+sway-seat);
+  const shift=blend('shift',keyed(2,power*(86*push-49*load+24*follow))-39*brake-31*charge+sway-seat+rock*16);
   const run=m*(1-drive)*(1-.83*push)*(1-weight);
   const lean=blend('lean',keyed(4,pitch*run*(.78+.22*jog)+.016*stride+(heavy?.29:.19)*push-.13*load+.05*follow+.015*breath)+
     .36*dash+.15*glide-.12*brake+.14*turn-.11*charge+chest);
@@ -194,7 +199,7 @@ const HeroRig=(()=>{
   const nod=gaitMix*(.066*cos(stepBeat-1.21)+.024*sin(phase-.4));
   const headPitch=blend('headPitch',Math.max(-.43,Math.min(.26,
    -.66*lean+nod+.037*sin(time*2.5-1.26)*(1-m)+.07*brake-.065*turn+
-   .058*follow-.047*load+.072*aim*pulse)));
+   .058*follow-.047*load+.072*aim*pulse-.076*quiet)));
   const headY=blend('headY',gaitMix*(8*cos(stepBeat-1.15)-5*settle)+
     4*breath+5*brake+5*follow);
   const headX=blend('headX',gaitMix*9*sin(phase-.74)+5*sin(time*2.5-.8)*(1-m)-8*turn);
@@ -518,6 +523,13 @@ const HeroRig=(()=>{
     upper+=(base+back*stride-upper)*swingMix;
     lower+=(curl+(near?.17:-.085)*stride-lower)*swingMix;
    }
+   if(swordPose){
+    const breathe=sin(time*2.5-.54)*(1-m);
+    const raised=near?-.47+.037*breathe+.14*stride:.47-.045*breathe-.11*stride;
+    const folded=near?-2.15+.054*breathe-.17*stride:-1.4+.07*breathe+.08*stride;
+    upper+=(raised-upper)*readyMix;
+    lower+=(folded-lower)*readyMix*(near?1-weight:1);
+   }
    if(swing){
     upper=keyed(near?8:5,upper)+(near?0:reach*.63);
     lower=near?lower-.61*load:keyed(6,lower);
@@ -544,7 +556,7 @@ const HeroRig=(()=>{
        const skin=c.createLinearGradient(282,542,361,577);
        skin.addColorStop(0,'#cf8170');skin.addColorStop(.55,'#ffd9c0');skin.addColorStop(1,'#e8a18c');
        shape('M333 485Q347 460 382 482Q395 496 372 535L298 687L261 666Q299 543 333 485Z',skin,'#995f50',2);
-       c.save();c.beginPath();c.rect(198,662,119,191);c.clip();part('foreL');c.restore();
+       c.save();c.beginPath();c.rect(198,662,119,swordPose?101:191);c.clip();part('foreL');c.restore();
       }
       else{
        const skin=c.createLinearGradient(687,612,744,584);
@@ -557,7 +569,8 @@ const HeroRig=(()=>{
       gem(328,598,23);
      }
      if(closed){
-      const ready=pose?1.39+.05*m-.07*stride:1.96;
+      const neutral=1.39+.05*m-.07*stride;
+      const ready=pose?neutral+readyMix*(.67+.047*sin(time*2.5-1.18)+.1*stride-neutral):1.96;
       const slash=backhand?2.29-1.73*ramp(.2,.54):.23+2.05*ramp(.19,.52);
       const target=blend('target'+near,(swing?swing[7]+(ready-1.63)*(1-weight):ready+(slash-ready)*ramp(0,.18)*(1-ramp(.6,1)))+.43*aim*pulse-.72*charge+.45*drive);
       const tilt=blend('tilt'+near,.31+.10*stride+.75*pulse-.4*prep+reach);
@@ -569,7 +582,7 @@ const HeroRig=(()=>{
        w==='fist'?0:near?-.43+1.53*pulse:.32+1.28*pulse-.84*prep);
      c.rotate(target-shoulder-elbow+(near?0:propAngle*Math.max(gaitMix,poised*(1-push))*(1-load))+.055*stride+(near?0:reach+(cast||w==='bow'?.12:w==='lance'?.06:1.02)*cut-.31*charge));
      gear(near);c.restore();
-     if((!near&&w!=='fist')||(near&&w==='twin')){
+     if((!near&&w!=='fist')||(near&&(w==='twin'||swordPose))){
       c.save();c.translate(hx,hy);
       glove();c.restore();
      }
@@ -582,7 +595,7 @@ const HeroRig=(()=>{
   const walkBob=23*settle,runBob=32*settle;
   const gaitDrop=walkBob+jog*(runBob-walkBob)+28*m;
   const restDrop=depth*brace*(1-.40*m)*(1-.72*weight)*(1-.55*push)*(1-.32*brake);
-  const drop=blend('drop',pose?8+restDrop+8*breath+gaitMix*gaitDrop+
+  const drop=blend('drop',pose?8+(swordPose?30*weight:0)+restDrop+8*breath+gaitMix*gaitDrop+
     83*brake+48*turn+41*charge+keyed(3,power*(45*load+74*push))+
     102*dash-45*glide-30*jump:0);
   c.translate(shift,drop);
@@ -596,15 +609,17 @@ const HeroRig=(()=>{
    const track=u<contact?1-2*u/contact:
      2*ease(v)-1-2*(1-contact)/contact*v*(1-v)*(1-2*v);
    const plant=swing?ramp(.045,.27)*(1-ramp(.68,1)):push;
-   const rest=foot+side*(spread*poised+39*brake+power*plant*(left?27:182));
+   const rest=swordPose?
+     foot+25+side*(spread+32*brake+plant*(left?0:130)):
+     foot+side*(spread*poised+39*brake+power*plant*(left?27:182));
    const strideX=half*track*(.34+.66*along);
-   const tx=rest+(hip-side*(43-spread*.16)+strideX-rest)*gaitMix;
+   const tx=rest+(hip-side*(43-(swordPose?76:spread)*.16)+strideX-rest)*gaitMix;
    const footLift=(35+34*m+117*jog)*fold;
    const heel=sin(pi*v)*(.12+.47*jog)+.12*fold;
    const ground=(pose?.depth||0)*track*26;
    // Let the trailing heel release as the shin tilts. Keep the front sole planted.
-   const heelRaise=left?.42*poised*(depth/188)*(1-gaitMix):0;
-   const ty=1410+(left?2:23)-heelRaise*17-(swing&&!left?49*(load+ramp(.68,.81)*(1-ramp(.81,1))):0)+gaitMix*(ground-footLift);
+   const heelRaise=left?(swordPose?.075:.42)*poised*(depth/188)*(1-gaitMix):0;
+   const ty=1410+(left&&!swordPose?2:23)-heelRaise*(swordPose?90:17)-(swing&&!left?49*(load+ramp(.68,.81)*(1-ramp(.81,1))):0)+gaitMix*(ground-footLift);
    const dx=tx-hip-shift+drive*(left?-330+192*travel:135+110*travel);
    const dy=ty-721-drop-drive*(left?124+118*glide:28+49*glide);
    const l1=Math.hypot(knee-hip,282),l2=Math.hypot(foot-knee,407);
@@ -643,7 +658,10 @@ const HeroRig=(()=>{
      const boot=left?'bootL':'bootR';
      c.save();c.beginPath();c.rect(0,900,1024,533);c.clip();part(boot);c.restore();
      joint(foot,1410,ankle,()=>{
-      c.beginPath();c.rect(0,1383,1024,164);c.clip();part(boot);
+      c.beginPath();c.rect(0,1383,1024,164);c.clip();
+      if(swordPose&&left){
+       c.translate(foot-608,0);part('bootR');
+      }else part(boot);
      });
     });
    });
